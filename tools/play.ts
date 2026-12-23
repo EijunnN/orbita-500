@@ -7,7 +7,7 @@ const er = (s: string) => { const n = errs.get(s) ?? 0; errs.set(s, n + 1); if (
 g.on('console', m => { const t = m.type(); if (t === 'error' || t === 'warn') er(m.text() + ' ' + (m.location().url ?? '').slice(-40)); else if (t === 'log') console.log('·', m.text()) }); g.on('pageerror', e => er('PAGE ' + ((e as any).stack ?? e)))
 if (cpu > 1) await g.emulateCPUThrottling(cpu)
 const T = Date.now(); await g.goto((process.env.URL ?? 'http://localhost:5173/') + '?' + q, { waitUntil: 'load' })
-const wf = (f: string, ms = 60000) => g.waitForFunction(f, { timeout: ms, polling: 100 }).catch(() => er('TIMEOUT ' + f))
+const wf = (f: string, ms = 30000) => g.waitForFunction(f, { timeout: ms, polling: 100 }).catch(() => er('TIMEOUT ' + f))
 await wf(`window.orbita && orbita.ui.current==='title'`); console.log('boot', Date.now() - T, 'ms')
 for (const [c, a, v] of steps) {
   if (c === 'wait') await Bun.sleep(a); else if (c === 'show') await g.evaluate(s => (window as any).orbita.ui.show(s), a)

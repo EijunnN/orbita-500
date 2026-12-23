@@ -11,7 +11,7 @@ ${NOISE}
 float pv(vec2 p,float n){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 a=mod(i,n),b=mod(i+1.,n);return mix(mix(h21(a),h21(vec2(b.x,a.y)),f.x),mix(h21(vec2(a.x,b.y)),h21(b),f.x),f.y);}
 float pf(vec2 u,float n,int o){float a=.5,s=0.,t=0.;for(int i=0;i<o;i++){s+=a*pv(u*n+float(i)*3.,n);t+=a;n*=2.;a*=.5;}return s/t;}
 vec3 pw(vec2 u,float n){vec2 p=u*n,i=floor(p),f=fract(p);float d1=9.,d2=9.,id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=mod(i+g,n);vec2 r=g+h22(c+.5)-f;float d=dot(r,r);if(d<d1){d2=d1;d1=d;id=h21(c+3.);}else if(d<d2)d2=d;}return vec3(sqrt(d1),sqrt(d2),id);}
-uniform float L;in vec2 vUv;
+in vec2 vUv;
 // devuelve altura, albedo, rugosidad
 vec3 surf(vec2 u){
   int l=int(L+.5);
@@ -35,15 +35,26 @@ vec3 surf(vec2 u){
   if(l==14){float w=pf(u,5.,3);vec3 a=pw(u+w*.13,7.),b=pw(u-w*.09+.3,13.);float h=(1.-a.x*a.x)*.9+(1.-b.x*b.x)*.45+pf(u,16.,3)*.3;return vec3(h*.75,smoothstep(.06,.0,a.y-a.x)*.7+smoothstep(.05,.0,b.y-b.x)*.3,.5);}
   return vec3(.5,.5,.5);
 }
-out vec4 o;
-void main(){vec2 e=vec2(1./RES,0.);vec3 c=surf(vUv);float hx=surf(vUv+e.xy).x-surf(vUv-e.xy).x,hy=surf(vUv+e.yx).x-surf(vUv-e.yx).x;vec2 n=-vec2(hx,hy)*RES/110.;n/=sqrt(1.+dot(n,n));o=vec4(n*.5+.5,clamp(c.y,0.,1.),clamp(c.z,0.,1.));}`
+out vec4 o;void main(){o=vec4(surf(vUv),1.);}`
+// segunda pasada: normal a partir de la altura, con envoltura
+const NRM = /* glsl */`precision highp float;uniform sampler2D t;out vec4 o;const int R=int(RES);
+float h(ivec2 p){return texelFetch(t,(p+R)%R,0).x;}
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c=texelFetch(t,p,0).xyz;vec2 n=-vec2(h(p+ivec2(1,0))-h(p-ivec2(1,0)),h(p+ivec2(0,1))-h(p-ivec2(0,1)))*RES/110.;n/=sqrt(1.+dot(n,n));o=vec4(n*.5+.5,clamp(c.y,0.,1.),clamp(c.z,0.,1.));}`
 
-export function makeDetail(r: THREE.WebGLRenderer, res: number): THREE.Texture {
+const VS = `out vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
+/** Genera el array sin bloquear: cada capa es un sombreador pequeño que el controlador compila en paralelo */
+export function makeDetail(r: THREE.WebGLRenderer, res: number): { tex: THREE.Texture; ready: Promise<void> } {
   const N = 15, rt = new THREE.WebGLArrayRenderTarget(res, res, N, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter })
   rt.texture.wrapS = rt.texture.wrapT = THREE.RepeatWrapping; rt.texture.anisotropy = 4; rt.texture.colorSpace = THREE.NoColorSpace
-  const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: `out vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`, fragmentShader: H, uniforms: { L: { value: 0 } }, defines: { RES: res.toFixed(1) }, depthTest: false, depthWrite: false })
-  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), c = new THREE.Camera(); q.frustumCulled = false; s.add(q)
-  for (let i = 0; i < N; i++) { m.uniforms.L.value = i; r.setRenderTarget(rt, i); r.render(s, c) }
-  r.setRenderTarget(null); m.dispose(); q.geometry.dispose()
-  return rt.texture
+  const parts = H.split(/\n  if\(l==(\d+)\)/), head = parts[0].replace('int l=int(L+.5);', ''), last = parts[parts.length - 1], cut = last.indexOf('\n  return vec3(.5,.5,.5);'), tail = last.slice(cut), body: Record<string, string> = {}
+  for (let i = 1; i < parts.length; i += 2) body[parts[i]] = i + 2 >= parts.length ? parts[i + 1].slice(0, cut) : parts[i + 1]
+  const g = new THREE.PlaneGeometry(2, 2), mk = (f: string, u = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: f, uniforms: u, defines: { RES: res.toFixed(1) }, depthTest: false, depthWrite: false })
+  const all = new THREE.Scene(), one = new THREE.Scene(), c = new THREE.Camera(), ms: THREE.Mesh[] = []
+  for (let i = 0; i < N; i++) { const m = new THREE.Mesh(g, mk(head + '\n  ' + (body[i] ?? '') + tail)); m.frustumCulled = false; ms.push(m); all.add(m) }
+  const tmp = new THREE.WebGLRenderTarget(res, res, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), nm = new THREE.Mesh(g, mk(NRM, { t: { value: tmp.texture } })); nm.frustumCulled = false; all.add(nm)
+  const ready = r.compileAsync(all, c).then(() => {
+    const pt = r.getRenderTarget(); for (let i = 0; i < N; i++) { one.children = [ms[i]]; r.setRenderTarget(tmp); r.render(one, c); one.children = [nm]; r.setRenderTarget(rt, i); r.render(one, c) }
+    r.setRenderTarget(pt); g.dispose(); tmp.dispose(); for (const m of [...ms, nm]) (m.material as THREE.Material).dispose()
+  })
+  return { tex: rt.texture, ready }
 }

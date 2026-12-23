@@ -18,7 +18,7 @@ const Q = new URLSearchParams(location.search), CAP = Q.has('cap')
 const store = { get<T>(k: string, d: T): T { try { const v = localStorage.getItem('orbita.' + k); return v ? { ...(d as any), ...JSON.parse(v) } as T : d } catch { return d } }, set(k: string, v: unknown) { try { localStorage.setItem('orbita.' + k, JSON.stringify(v)) } catch { } } }
 const mobile = matchMedia('(pointer: coarse)').matches
 const settings: Settings = store.get('settings', { quality: 'auto', master: .8, music: .6, sfx: .9, shake: true, blur: true, autoGas: mobile, tilt: false, showFps: false, mirror: false })
-const prof = store.get('profile', { name: '', char: 0, kart: 0, paint: 0 }), bests = store.get<Record<string, number>>('bests', {}); let ghosts = store.get<Record<string, Ghost & { d: any }>>('ghosts', {})
+const az = new URLSearchParams(location.search).has('cap') ? 0 : Math.random() * 8 | 0, prof = store.get('profile', { name: '', char: az, kart: az & 3, paint: 0 }), bests = store.get<Record<string, number>>('bests', {}); let ghosts = store.get<Record<string, Ghost & { d: any }>>('ghosts', {})
 
 // ---------- calidad ----------
 function detect(): Tier {
@@ -91,7 +91,7 @@ function tv(dt: number): boolean {
 }
 function stageCam(dt: number) {
   const D = demo!, f = D.tr.at(26, fr); stT += dt; if (stR) { const r = stR; r.root.visible = true; stagePop += (1 - stagePop) * Math.min(1, dt * 9); DV.set(-f.rx, 0, -f.rz); const a = stT * .35 + .5; const M = new THREE.Matrix4().makeBasis(DV.normalize(), new THREE.Vector3(f.ux, f.uy, f.uz), new THREE.Vector3(f.fx, f.fy, f.fz)); r.root.quaternion.setFromRotationMatrix(M); r.root.rotateY(Math.PI + Math.sin(a * .8) * .55 - .25); r.root.position.set(f.px, f.py, f.pz); r.root.scale.setScalar(stagePop); r.update(dt) }
-  const as = e.cam.aspect, d = as < 1 ? 6.6 : 5.1; e.cam.fov = as < 1 ? 52 : 38; const h = 1.35; e.cam.position.set(f.px - f.fx * d + f.ux * h - f.rx * .7, f.py - f.fy * d + f.uy * h, f.pz - f.fz * d + f.uz * h - f.rz * .7); const ly = as < 1 ? .35 : .72; e.cam.up.set(0, 1, 0); e.cam.lookAt(f.px, f.py + ly, f.pz); e.shadowFocus.set(f.px, f.py, f.pz); e.radial = 0; return true
+  const as = e.cam.aspect, d = as < 1 ? 6.6 : 5.1; e.cam.fov = as < 1 ? 52 : 38; const h = 1.35; e.cam.position.set(f.px - f.fx * d + f.ux * h - f.rx * .7, f.py - f.fy * d + f.uy * h, f.pz - f.fz * d + f.uz * h - f.rz * .7); const lx = ui.current === 'lobby' && as > 1 ? .42 : 0; const ly = as < 1 ? .35 : .72; e.cam.up.set(0, 1, 0); e.cam.position.x += f.rx * lx; e.cam.position.z += f.rz * lx; e.cam.lookAt(f.px + f.rx * lx, f.py + ly, f.pz + f.rz * lx); e.shadowFocus.set(f.px, f.py, f.pz); e.radial = 0; return true
 }
 function setScene(s: Scene) { if (s === scene) return; scene = s; const show = s === 'demo' || s === 'stage'; if (demo) { demo.w.group.visible = show; demo.fx.show(s === 'demo'); for (const r of [demo.meR, ...demo.rem.map(q => q.r)]) r.root.visible = s === 'demo' } if (stR) stR.root.visible = s === 'stage'; e.cut() }
 async function toMenu(show: boolean) { ctl.racing = false; if (show) ui.show('mode'); audio.finalLap(false); audio.music('menu'); if (!demo) { busy++; await startDemo().catch(x => console.error(x)); busy-- } if (scene === 'race' || scene === 'none') { scene = 'none'; setScene('demo') } }
@@ -148,7 +148,7 @@ let last = 0
 function frame(dt: number) {
   const inp = ctl.poll(dt), s = ui.current
   if (ses && !paused) ses.tick(dt)
-  if (scene === 'demo' || scene === 'stage') { const want = s === 'driver' ? 'stage' : 'demo'; if (want !== scene) { setScene(want); if (want === 'stage') preview(host.loadout) } if (demo) { if (scene === 'demo') demoSes!.tick(dt); if (scene === 'demo') demo.frame(dt, inp); else { demo.w.update(dt, e.cam.position); stageCam(dt) } e.render(dt) } }
+  if (scene === 'demo' || scene === 'stage') { const want = s === 'driver' || s === 'lobby' && innerWidth > innerHeight ? 'stage' : 'demo'; if (want !== scene) { setScene(want); if (want === 'stage') preview(host.loadout) } if (demo) { if (scene === 'demo') demoSes!.tick(dt); if (scene === 'demo') demo.frame(dt, inp); else { demo.w.update(dt, e.cam.position); stageCam(dt) } e.render(dt) } }
   else if (scene === 'race' && race) { if (!paused) { if (settings.mirror) inp.steer = -inp.steer; race.frame(dt, inp); race.hud.fps = gov.fps; ui.hud(race.hud) } e.render(paused ? 0 : dt) }
 }
 function loop(t: number) { requestAnimationFrame(loop); const ms = t - last; last = t; if (ms <= 0) return; gov.tick(ms); frame(Math.min(ms, 60) / 1000) }

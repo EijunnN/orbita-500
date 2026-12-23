@@ -43,15 +43,16 @@ void main(){float r=length(vL.xy);float t=(r-ri)/(ro-ri);if(t<0.||t>1.)discard;f
   vec3 c=mix(rc[0],rc[1],vn(vec2(t*9.,1.)));c=mix(c,rc[2],smoothstep(.55,.8,a));vec3 q=vP-ctr;float b=dot(q,sd),d=length(q-sd*b);float sh=b<0.?smoothstep(R*.97,R*1.03,d):1.;
   c*=sc*(.06+.4*sh);float hh=normalize(vP-cam).y;c=mix(c,haze,hz*smoothstep(.36,-.03,hh));o=vec4(c,al*.95);}`
 export class Sky {
+  /** bóveda generada */
+  ready: Promise<void>; private dead = false
   group = new THREE.Group(); private rt?: THREE.WebGLCubeRenderTarget; private env?: THREE.WebGLCubeRenderTarget; private mats: THREE.ShaderMaterial[] = []; private spins: { o: THREE.Object3D; v: number }[] = []
   constructor(private e: Engine, public d: SkyDef) {
     const r = e.r, V3 = (a: number[]) => new THREE.Vector3(...a as [number, number, number])
     const gen = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, depthTest: false, depthWrite: false, vertexShader: `out vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`, fragmentShader: SKY_F, uniforms: { zen: { value: V3(d.zen) }, mid: { value: V3(d.mid) }, hor: { value: V3(d.hor) }, nad: { value: V3(d.nad) }, sd: { value: e.sunDir }, sc: { value: V3(d.sunCol) }, nb: { value: d.neb.map(V3) }, na: { value: d.nebAmt }, ns: { value: d.nebScale }, ss: { value: d.sunSize }, cq: { value: d.clouds ? V3([d.clouds.hi, d.clouds.bank, d.clouds.sea]) : V3([0, 0, 0]) }, cL: { value: V3(d.clouds?.lit ?? [1, 1, 1]) }, cS: { value: V3(d.clouds?.shade ?? [.5, .5, .5]) } } })
     const box = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), gen), sc = new THREE.Scene(); sc.add(box); box.frustumCulled = false
-    this.rt = new THREE.WebGLCubeRenderTarget(e.q.sky, { type: THREE.HalfFloatType, generateMipmaps: false }); const cc = new THREE.CubeCamera(0.1, 100, this.rt); cc.update(r, sc)
-    gen.uniforms.ss.value = d.sunSize * 0.1
-    this.env = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); const c2 = new THREE.CubeCamera(0.1, 100, this.env); c2.update(r, sc); e.u.uEnv.value = this.env.texture
-    gen.dispose()
+    this.rt = new THREE.WebGLCubeRenderTarget(e.q.sky, { type: THREE.HalfFloatType, generateMipmaps: false }); const cc = new THREE.CubeCamera(0.1, 100, this.rt)
+    this.env = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); const c2 = new THREE.CubeCamera(0.1, 100, this.env); e.u.uEnv.value = this.env.texture
+    this.ready = r.compileAsync(sc, e.cam).then(() => { if (!this.dead) { const pt = r.getRenderTarget(); cc.update(r, sc); gen.uniforms.ss.value = d.sunSize * 0.1; c2.update(r, sc); r.setRenderTarget(pt) } gen.dispose(); box.geometry.dispose() })
     const dome = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { t: { value: this.rt.texture } }, vertexShader: `out vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`, fragmentShader: `in vec3 vD;out vec4 o;uniform samplerCube t;void main(){o=vec4(texture(t,vec3(-vD.x,vD.yz)).rgb,1.);}` })); dome.frustumCulled = false; dome.renderOrder = -100; this.group.add(dome); this.mats.push(dome.material as THREE.ShaderMaterial)
     // estrellas
     if (d.stars > 0) {
@@ -78,6 +79,6 @@ export class Sky {
   }
   private starPx?: { value: number }
   update(dt: number) { for (const s of this.spins) s.o.rotation.y += s.v * dt; if (this.starPx) this.starPx.value = Math.max(1, this.e.h / 900) }
-  dispose() { this.rt?.dispose(); this.env?.dispose(); this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose() }); this.mats.forEach(m => m.dispose()) }
+  dispose() { this.dead = true; this.rt?.dispose(); this.env?.dispose(); this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose() }); this.mats.forEach(m => m.dispose()) }
 }
 void s2l

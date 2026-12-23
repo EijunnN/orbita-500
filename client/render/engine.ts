@@ -35,6 +35,8 @@ export class Engine {
   time = 0
   worldBox = new THREE.Box3(new THREE.Vector3(-300, -40, -300), new THREE.Vector3(300, 60, 300))
   private farDirty = true
+  /** texturas generadas listas */
+  ready: Promise<void>
 
   constructor(public canvas: HTMLCanvasElement, tier: Tier, o: { preserve?: boolean } = {}) {
     this.q = { ...QUALITY[tier] }
@@ -48,7 +50,7 @@ export class Engine {
       uFog: { value: new THREE.Vector4(0.001, 0, 0.02, 0.8) }, uTime: { value: 0 }, uEnvInt: { value: 1 }, uEnv: { value: null }, uShN: { value: null }, uShF: { value: null }, uShNM: { value: new THREE.Matrix4() }, uShFM: { value: new THREE.Matrix4() },
       uShP: { value: new THREE.Vector4(1 / 2048, 1 / 4096, 0, 1) }, uDet: { value: null }, uDetS: { value: DET_SCALE }, uDetN: { value: DET_NORM }, uWind: { value: 1 },
     }
-    this.u.uDet.value = makeDetail(this.r, tier >= 2 ? 1024 : 512); this.u.uDet.value.anisotropy = this.q.anis
+    const det = makeDetail(this.r, tier >= 2 ? 1024 : 512); this.ready = det.ready; this.u.uDet.value = det.tex; this.u.uDet.value.anisotropy = this.q.anis
     const fsm = (f: string, u: Record<string, THREE.IUniform>, d: Record<string, any> = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FS_V, fragmentShader: f, uniforms: u, defines: d, depthTest: false, depthWrite: false })
     const t2 = () => ({ value: null as any }), n = (x: number) => ({ value: x }), v2 = () => ({ value: new THREE.Vector2(.5, .5) })
     this.mDown = fsm(DOWN_F, { t: t2(), px: v2(), first: n(0), thr: n(1.0) }); this.mUp = fsm(UP_F, { t: t2(), px: v2(), w: n(1) }); this.mUp.blending = THREE.CustomBlending; this.mUp.blendSrc = THREE.OneFactor; this.mUp.blendDst = THREE.OneFactor; this.mUp.transparent = true
@@ -119,6 +121,15 @@ export class Engine {
     const ch = this.shS.children; ch.length = 0; for (const m of vis) ch.push(m)
     this.shS.matrixWorldAutoUpdate = false; this.r.render(this.shS, c); ch.length = 0
     for (let i = 0; i < vis.length; i++) (vis[i] as THREE.Mesh).material = mats[i]
+  }
+  /** compila en paralelo todo lo que hay en escena (incluido lo oculto), sombras y posproceso */
+  async warm() {
+    const hid: THREE.Object3D[] = [], jobs: Promise<unknown>[] = [], go = (s: THREE.Object3D, c: THREE.Camera) => jobs.push(this.r.compileAsync(s, c)); this.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true } })
+    go(this.scene, this.cam); go(this.skyScene, this.cam)
+    const L = [...new Set([...this.casters, ...this.farCasters])], mats = L.map(m => m.material); for (const m of L) m.material = m.userData.dm ?? this.dMat[m.userData.dk as 's']
+    const t = new THREE.Scene(); t.children = L; go(t, this.camN); t.children = []; L.forEach((m, i) => { m.material = mats[i] }); for (const o of hid) o.visible = false
+    const ps = new THREE.Scene(); for (const m of [this.mDown, this.mUp, this.mBlur, this.mFinal]) ps.add(new THREE.Mesh(this.fs.geometry, m)); go(ps, this.fsC)
+    await Promise.all([this.ready, ...jobs])
   }
   render(dt: number) {
     const r = this.r; this.time += dt; this.u.uTime.value = this.time; r.info.reset()

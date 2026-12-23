@@ -16,4 +16,4 @@ let R: Racer[] = []
   e.cut(); for (let i = 0; i < (v.n ?? 40); i++) { for (const r of R) r.update(1 / 60); if (i > (v.n ?? 40) - 3) e.render(1 / 60) }
   return [e.r.info.render.calls, e.r.info.render.triangles]
 }
-;(window as any).ready = true
+await Promise.all([e.ready, sky.ready]);(window as any).ready = true
