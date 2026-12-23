@@ -1,0 +1,41 @@
+import type { Input } from './types'
+import type { Kart } from './kart'
+import { Track, type Frame } from './track'
+const f: Frame = Track.frame()
+export interface Brain { skill: number; laneOff: number; laneT: number; itemT: number; driftOn: boolean; phase: number; stuck: number }
+export const newBrain = (skill: number, seed: number): Brain => ({ skill, laneOff: ((seed * 7919) % 100) / 100 * 5 - 2.5, laneT: 1 + seed % 3, itemT: 2, driftOn: false, phase: seed * 1.7, stuck: 0 })
+const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v
+
+/** Conduce un kart hacia la línea de carrera. `avoid`: otros karts (esquiva suave). `rubber`: -1..1 ventaja. */
+export function drive(k: Kart, b: Brain, tr: Track, inp: Input, others: Kart[], t: number, dt: number) {
+  b.laneT -= dt; if (b.laneT <= 0) { b.laneT = 1.6 + ((Math.sin(t * 3.1 + b.phase * 9) + 1) * 1.6); b.laneOff = Math.sin(t * 1.3 + b.phase * 5) * 4 * (1.15 - b.skill) + Math.sin(b.phase * 3) * 1.4 }
+  const look = clamp(9 + k.speed * 0.42, 10, 30), s = k.s + look, i = tr.idx(s)
+  let lane = tr.line[i] + b.laneOff
+  // plataformas y cajas cercanas atraen a los buenos
+  for (const p of tr.boosts) { const d = tr.delta(k.s, p.s); if (d > 4 && d < 45) lane += (p.lat - lane) * 0.75 * b.skill }
+  for (const p of tr.ramps) { const d = tr.delta(k.s, p.s0); if (d > 4 && d < 45) lane += (p.lat - lane) * 0.8 * b.skill }
+  for (const h of tr.hazards) { const d = tr.delta(k.s, h.s); if (d > 0 && d < 34) { const hl = tr.hazardLat(h, t + d / 40); if (Math.abs(hl - lane) < h.r + 1.8) lane = hl + (lane > hl ? 1 : -1) * (h.r + 2.4) } }
+  for (const o of others) { if (o === k) continue; const d = tr.delta(k.s, o.s); if (d > 0.5 && d < 9 && Math.abs(o.lat - k.lat) < 2.1 && o.speed < k.speed + 1.5) lane += (k.lat >= o.lat ? 1 : -1) * 2.8 }
+  const hw = tr.W[i] * 0.5 - 1.5; lane = clamp(lane, -hw, hw)
+  tr.at(s, f)
+  const tx = f.px + f.rx * lane - k.x, ty = f.py + f.ry * lane - k.y, tz = f.pz + f.rz * lane - k.z
+  // derecha del kart = d x u
+  const rx = k.dy * k.uz - k.dz * k.uy, ry = k.dz * k.ux - k.dx * k.uz, rz = k.dx * k.uy - k.dy * k.ux
+  const a = Math.atan2(tx * rx + ty * ry + tz * rz, tx * k.dx + ty * k.dy + tz * k.dz)
+  // curvatura próxima
+  let kk = 0; for (let q = 4; q <= 40; q += 6) kk += tr.K[tr.idx(k.s + q)]; kk /= 7
+  inp.gas = 1; inp.brake = 0; inp.item = false; inp.itemBack = false; inp.lookBack = false
+  inp.steer = clamp(a * 3.1, -1, 1)
+  // derrape
+  const want = Math.abs(kk) > 0.0085 && k.speed > 22
+  if (k.ground) {
+    if (!k.drift && want && !b.driftOn && b.skill > 0.35 && Math.sign(inp.steer) === -Math.sign(kk) && Math.abs(k.lat) < hw) b.driftOn = true
+    if (k.drift) { const err = a * k.drift; inp.steer = clamp(err * 4.2 - 0.25, -1, 1) * k.drift; if (!want && Math.abs(kk) < 0.005 || Math.abs(k.lat) > hw + 1.2 || err < -0.5) b.driftOn = false; if (k.driftLv >= (b.skill > 0.75 ? 3 : 2) && Math.abs(kk) < 0.012) b.driftOn = false }
+    else if (b.driftOn && k.driftHeld) { if (k.air === 0 && k.hopBuf <= 0) b.driftOn = false }
+    if (b.driftOn && !k.drift) inp.steer = -Math.sign(kk) * Math.max(0.5, Math.abs(inp.steer))
+  }
+  inp.drift = b.driftOn
+  if (!k.ground && k.trick === 0 && k.air > 0.12 && k.drift === 0 && b.skill > 0.3) inp.drift = !k.driftHeld && (k.h > 1.2 || !tr.solid[tr.idx(k.s)])
+  if (k.speed > 30 && Math.abs(a) > 0.75) inp.brake = 0.5
+  if (k.speed < 3 && !k.locked && k.respT <= 0 && k.spinT <= 0) b.stuck += dt; else b.stuck = 0
+}

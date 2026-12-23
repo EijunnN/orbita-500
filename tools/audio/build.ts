@@ -1,0 +1,22 @@
+// bun tools/audio/build.ts [nombres]  — regenera TODO (o solo lo pedido: menu saturno glacial fragua kuiper results sfx voices amb)
+// render en paralelo → WAV en tools/audio/.cache → AAC en public/audio → client/audio/manifest.ts
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { readAudio, sec, SR, St, writeWav, ff } from './dsp'
+import { TMP } from './render'
+const OUT = 'public/audio', MUSIC = ['menu', 'saturno', 'glacial', 'fragua', 'kuiper', 'results'], ALL = [...MUSIC, 'sfx', 'voices', 'amb'], MARGIN = 0.25
+/** El AAC de Media Foundation rinde a 96k como el de ffmpeg a 128k; fuera de Windows se usa el de ffmpeg */
+const aac = (src: string, dst: string, kbps: number, mono = false) => { const m = mono ? ['-ac', '1'] : [], tail = ['-movflags', '+faststart', '-map_metadata', '-1', dst]; if (!mono && kbps >= 96) try { ff(['-v', 'error', '-y', '-i', src, '-c:a', 'aac_mf', '-b:a', kbps + 'k', ...tail]); return } catch { kbps = Math.round(kbps * 1.2) } ff(['-v', 'error', '-y', '-i', src, ...m, '-c:a', 'aac', '-b:a', kbps + 'k', '-cutoff', mono ? '14500' : '15500', ...tail]) }
+/** Bucle con márgenes circulares: da igual cuántas muestras de relleno añada u omita el códec */
+function pad(name: string) { const s = readAudio(`${TMP}/${name}.wav`), m = sec(MARGIN), o = new St(s.n + 2 * m); for (let i = 0; i < o.n; i++) { const j = (i - m + s.n) % s.n; o.l[i] = s.l[j]!; o.r[i] = s.r[j]! } writeWav(`${TMP}/${name}_pad.wav`, o); return s.n / SR }
+if (import.meta.main) {
+  mkdirSync(TMP, { recursive: true }); mkdirSync(OUT, { recursive: true })
+  const enc = process.argv.includes('--encode'), args = process.argv.slice(2).filter(a => !a.startsWith('--')), todo = args.length ? args : ALL
+  if (!enc) await Promise.all(todo.map(async n => { const p = Bun.spawn(MUSIC.includes(n) ? ['bun', 'tools/audio/render.ts', n] : ['bun', 'tools/audio/mksfx.ts', n], { stdout: 'pipe', stderr: 'pipe' }), [o, e] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]); writeFileSync(`${TMP}/${n}.log`, o + e); if (await p.exited) throw new Error(n + '\n' + e); console.log('✓', n) }))
+  const music: Record<string, unknown> = {}, ver = (f: string) => Bun.hash(readFileSync(`${OUT}/${f}`)).toString(36).slice(0, 7), need = (n: string) => enc || todo.includes(n), url = (f: string) => `${f}?v=${ver(f)}`
+  const prev = await import('../../client/audio/manifest').then(m => m.MANIFEST as { music: Record<string, { dur: number }> }, () => null)
+  for (const n of MUSIC) { let dur = prev?.music[n]?.dur ?? 0; const race = !['menu', 'results'].includes(n); if (need(n) || !dur) { dur = pad(n); aac(`${TMP}/${n}_pad.wav`, `${OUT}/${n}.m4a`, 96); if (race) { pad(n + '_x'); aac(`${TMP}/${n}_x_pad.wav`, `${OUT}/${n}_x.m4a`, 48, true) } } music[n] = { file: url(n + '.m4a'), ...(race ? { extra: url(n + '_x.m4a') } : {}), start: MARGIN, dur } }
+  if (need('sfx')) aac(`${TMP}/sfx.wav`, `${OUT}/sfx.m4a`, 96); if (need('voices')) aac(`${TMP}/voices.wav`, `${OUT}/voices.m4a`, 56, true); if (need('amb')) { pad('crowd'); aac(`${TMP}/crowd_pad.wav`, `${OUT}/crowd.m4a`, 64) }
+  const J = (n: string) => JSON.parse(readFileSync(`${TMP}/${n}.json`, 'utf8')) as Record<string, number[][]>, fmt = (m: Record<string, number[][]>) => '{\n' + Object.entries(m).map(([k, v]) => `    '${k}': ${JSON.stringify(v)},`).join('\n') + '\n  }'
+  writeFileSync('client/audio/manifest.ts', `// GENERADO por tools/audio/build.ts — no editar a mano.\nexport type Region = readonly number[]\nexport interface Track { file: string; extra?: string; start: number; dur: number }\n/** Regiones: [inicio respecto a la marca de sincronía, duración] en segundos */\nexport const MANIFEST: { music: Record<string, Track>; crowd: Track; sfx: { file: string; map: Record<string, Region[]> }; voices: { file: string; map: Record<string, Region[]> } } = {\n  music: ${JSON.stringify(music)},\n  crowd: ${JSON.stringify({ file: url('crowd.m4a'), start: MARGIN, dur: 10 })},\n  sfx: { file: '${url('sfx.m4a')}', map: ${fmt(J('sfx'))} },\n  voices: { file: '${url('voices.m4a')}', map: ${fmt(J('voices'))} },\n}\n`)
+  let t = 0; for (const f of [...MUSIC.flatMap(n => (['menu', 'results'].includes(n) ? [n] : [n, n + '_x'])), 'sfx', 'voices', 'crowd']) { const z = statSync(`${OUT}/${f}.m4a`).size; t += z; console.log(f.padEnd(11), (z / 1024).toFixed(0) + ' KB') } console.log('TOTAL', (t / 1048576).toFixed(2), 'MB')
+}

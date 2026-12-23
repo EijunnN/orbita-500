@@ -1,0 +1,314 @@
+// Física arcade del kart. Pura, determinista, sin asignaciones por tick. La usan cliente (kart propio) y sala (bots).
+import { CHARS, KARTS, type Input, type Loadout } from './types'
+import { Track, type Frame, EDGE_WALL, SURF_ICE } from './track'
+
+export const DT = 1 / 60
+export const GRAV = 24
+export const BASE_SPEED = 41
+export const HOP = 3.7
+export const DRIFT_T = [0.85, 1.75, 2.9]            // s de carga por nivel
+const DRIFT_BOOST = [0.65, 1.15, 1.9]
+export const RAD = 1.05
+
+/** Eventos locales (sonido, partículas, HUD) */
+export const EV = { HOP: 1, LAND: 2, TRICK: 3, TRICK_LAND: 4, BOOST: 5, PAD: 6, CHARGE: 7, WALL: 8, FALL: 9, RESPAWN: 10, NUT: 11, BOX: 12, DRIFT_START: 13, DRIFT_END: 14, JUMP: 15, BUMP: 16, HIT: 17, LAP: 18, HAZARD: 19 } as const
+export const BK = { DRIFT1: 1, DRIFT2: 2, DRIFT3: 3, TRICK: 4, PAD: 5, DRAFT: 6, NITRO: 7, START: 8, COMET: 9 } as const
+
+export interface Kart {
+  slot: number; load: Loadout
+  // posición y movimiento
+  x: number; y: number; z: number; vx: number; vy: number; vz: number
+  dx: number; dy: number; dz: number          // rumbo unitario
+  ux: number; uy: number; uz: number          // arriba suavizado
+  s: number; lat: number; h: number
+  prog: number                                // distancia total recorrida (vueltas*L + s)
+  ground: boolean; air: number; airPeak: number
+  steer: number
+  drift: number                               // -1/0/1
+  driftT: number; driftLv: number; driftYaw: number
+  boostT: number; boostPow: number; boostKind: number
+  trick: number; trickT: number; trickId: number   // trick>0: truco hecho en este salto
+  spinT: number; spinKind: number             // 1 trompo, 2 voltereta, 3 aplastado
+  invT: number; shrinkT: number
+  shield: number                              // s restantes
+  cometT: number
+  nuts: number
+  fallT: number; respT: number
+  draft: number
+  locked: boolean                             // salida / fin
+  hopBuf: number; driftHeld: boolean
+  speed: number                               // velocidad hacia delante
+  scrape: number                              // rozando muro (0..1), signo en scrapeSide
+  scrapeSide: number
+  offroad: boolean
+  // derivados del piloto
+  vmax: number; acc: number; turn: number; mass: number
+  padCd: number; wrongT: number
+  pullX: number; pullY: number; pullZ: number
+}
+
+export function statsOf(l: Loadout) {
+  const c = CHARS[l.char] ?? CHARS[0], k = KARTS[l.kart] ?? KARTS[0]
+  const v = (n: number) => Math.max(0, Math.min(6, n)) - 3
+  return {
+    vmax: BASE_SPEED * (1 + 0.012 * v(c.stats.speed + k.mod.speed)),
+    acc: 1 + 0.085 * v(c.stats.accel + k.mod.accel),
+    turn: 1 + 0.045 * v(c.stats.handling + k.mod.handling),
+    mass: 1 + 0.13 * v(c.stats.weight + k.mod.weight),
+  }
+}
+
+export function makeKart(slot: number, load: Loadout): Kart {
+  const st = statsOf(load)
+  return {
+    slot, load, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dx: 0, dy: 0, dz: 1, ux: 0, uy: 1, uz: 0, s: 0, lat: 0, h: 0, prog: 0,
+    ground: true, air: 0, airPeak: 0, steer: 0, drift: 0, driftT: 0, driftLv: 0, driftYaw: 0, boostT: 0, boostPow: 0, boostKind: 0,
+    trick: 0, trickT: 0, trickId: 0, spinT: 0, spinKind: 0, invT: 0, shrinkT: 0, shield: 0, cometT: 0, nuts: 0, fallT: 0, respT: 0, draft: 0,
+    locked: true, hopBuf: 0, driftHeld: false, speed: 0, scrape: 0, scrapeSide: 0, offroad: false,
+    vmax: st.vmax, acc: st.acc, turn: st.turn, mass: st.mass, padCd: 0, wrongT: 0, pullX: 0, pullY: 0, pullZ: 0,
+  }
+}
+
+const f: Frame = Track.frame()
+
+export function placeKart(k: Kart, tr: Track, s: number, lat: number, h = 0) {
+  tr.at(s, f); h += tr.surfH(s, lat)
+  k.x = f.px + f.rx * lat + f.ux * h; k.y = f.py + f.ry * lat + f.uy * h; k.z = f.pz + f.rz * lat + f.uz * h
+  k.dx = f.fx; k.dy = f.fy; k.dz = f.fz; k.ux = f.ux; k.uy = f.uy; k.uz = f.uz
+  k.vx = k.vy = k.vz = 0; k.s = tr.wrap(s); k.lat = lat; k.h = h; k.ground = h < 0.01; k.air = 0
+}
+/** parrilla: 2 filas escalonadas detrás de la línea */
+export function gridSlot(tr: Track, i: number) { return { s: tr.length - 7 - i * 5.2, lat: (i % 2 ? 1 : -1) * 3.4 } }
+
+export function addBoost(k: Kart, t: number, pow: number, kind: number, on: Listener) {
+  if (t > k.boostT) k.boostT = t
+  k.boostPow = Math.max(k.boostT > 0 ? k.boostPow : 0, pow); k.boostKind = kind
+  const add = 7 * pow; if (k.speed < k.vmax * 1.2) { k.vx += k.dx * add; k.vy += k.dy * add; k.vz += k.dz * add }
+  on(EV.BOOST, k, kind)
+}
+export function hitKart(k: Kart, kind: number, on: Listener): boolean {
+  if (k.invT > 0 || k.cometT > 0 || k.respT > 0 || k.fallT > 0) return false
+  k.spinKind = kind; k.spinT = kind === 2 ? 1.55 : kind === 3 ? 0.5 : 1.15; k.invT = k.spinT + 1.6
+  k.drift = 0; k.driftT = 0; k.driftLv = 0; k.boostT = 0
+  const m = kind === 2 ? 0.25 : kind === 3 ? 0.7 : 0.35; k.vx *= m; k.vy *= m; k.vz *= m
+  if (kind === 2) { k.vx += k.ux * 9.5; k.vy += k.uy * 9.5; k.vz += k.uz * 9.5; k.ground = false }
+  if (kind === 3) k.shrinkT = 4.5
+  k.nuts = Math.max(0, k.nuts - 3)
+  on(EV.HIT, k, kind); return true
+}
+
+export type Listener = (ev: number, k: Kart, a: number) => void
+const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v
+
+export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) {
+  // temporizadores
+  if (k.invT > 0) k.invT -= dt; if (k.shrinkT > 0) k.shrinkT -= dt; if (k.shield > 0) k.shield -= dt; if (k.padCd > 0) k.padCd -= dt
+  if (k.cometT > 0) k.cometT -= dt
+  if (k.boostT > 0) { k.boostT -= dt; if (k.boostT <= 0) k.boostPow = 0 }
+  if (k.respT > 0) {                                                      // reaparición: baja suave
+    k.respT -= dt; tr.at(k.s, f); const h = Math.max(0, k.respT - 0.35) * 5
+    k.x = f.px + f.rx * k.lat + f.ux * h; k.y = f.py + f.ry * k.lat + f.uy * h; k.z = f.pz + f.rz * k.lat + f.uz * h
+    k.vx = k.vy = k.vz = 0; k.speed = 0; k.h = h; k.ground = k.respT <= 0
+    k.ux = f.ux; k.uy = f.uy; k.uz = f.uz; k.dx = f.fx; k.dy = f.fy; k.dz = f.fz
+    if (k.respT <= 0) { k.vx = f.fx * 14; k.vy = f.fy * 14; k.vz = f.fz * 14; k.invT = 1.5 }
+    return
+  }
+  const spin = k.spinT > 0; if (spin) k.spinT -= dt
+  const comet = k.cometT > 0
+
+  const ns = tr.project(k.x, k.y, k.z, k.s), ds = tr.delta(k.s, ns); k.prog += ds; k.s = ns
+  tr.at(ns, f); const i = tr.idx(ns)
+  let ox = k.x - f.px, oy = k.y - f.py, oz = k.z - f.pz
+  let lat = ox * f.rx + oy * f.ry + oz * f.rz, hc = ox * f.ux + oy * f.uy + oz * f.uz
+  const solid = tr.solid[i] === 1, surf = tr.surf[i]
+  const limL = tr.limL(i) - 0.95, limR = tr.limR(i) - 0.95
+  const openL = !solid || tr.EL[i] !== EDGE_WALL, openR = !solid || tr.ER[i] !== EDGE_WALL
+  k.scrape *= 0.8
+
+  // muros
+  if (lat < -limL && !openL || lat > limR && !openR) {
+    const right = lat > 0, lim = right ? limR : -limL, over = lat - lim, sg = right ? 1 : -1
+    k.x -= f.rx * over; k.y -= f.ry * over; k.z -= f.rz * over; lat = lim
+    const vn = k.vx * f.rx + k.vy * f.ry + k.vz * f.rz
+    if (vn * sg > 0) {
+      const b = vn * (Math.abs(vn) > 6 ? 1.35 : 1.02); k.vx -= f.rx * b; k.vy -= f.ry * b; k.vz -= f.rz * b
+      const loss = clamp(Math.abs(vn) * 0.02, 0, 0.34); k.vx *= 1 - loss; k.vy *= 1 - loss; k.vz *= 1 - loss
+      // el rumbo se endereza con el muro
+      const dn = k.dx * f.rx + k.dy * f.ry + k.dz * f.rz
+      if (dn * sg > 0) { const q = dn * (Math.abs(vn) > 6 ? 1.15 : 0.5); k.dx -= f.rx * q; k.dy -= f.ry * q; k.dz -= f.rz * q; norm(k) }
+      if (Math.abs(vn) > 5) { on(EV.WALL, k, Math.abs(vn)); if (Math.abs(vn) > 11 && k.drift) endDrift(k, on, false) }
+      k.scrape = 1; k.scrapeSide = sg
+    }
+  } else if (!solid) {                                                     // en un hueco: pasillo invisible blando
+    const lim = Math.max(limL, limR) + 5; if (Math.abs(lat) > lim) { const o = (Math.abs(lat) - lim) * Math.sign(lat) * 5 * dt; k.vx -= f.rx * o * 8; k.vy -= f.ry * o * 8; k.vz -= f.rz * o * 8 }
+  }
+  k.lat = lat
+
+  const inside = lat > -limL - 1.4 && lat < limR + 1.4
+  const rh = solid && inside ? tr.surfH(ns, lat) : 0
+  const h = hc - rh
+  k.h = h
+  let grounded = false
+  const vn0 = k.vx * f.ux + k.vy * f.uy + k.vz * f.uz
+  if (solid && inside) {
+    if (h <= 0.02 && h > -3.5) grounded = true
+    else if (k.ground && h > 0 && h < 0.42 && k.hopBuf <= 0) grounded = true  // pegado en cambios de rasante
+  }
+  // normal con pendiente de rampa
+  let nx = f.ux, ny = f.uy, nz = f.uz
+  if (rh > 0.001 || (grounded && tr.surfH(ns + 0.6, lat) > 0.001)) {
+    const g = (tr.surfH(ns + 0.4, lat) - rh) / 0.4; const gg = clamp(g, -0.2, 0.75)
+    nx -= f.fx * gg; ny -= f.fy * gg; nz -= f.fz * gg; const l = 1 / Math.hypot(nx, ny, nz); nx *= l; ny *= l; nz *= l
+  }
+
+  // dirección
+  const steerIn = k.locked || spin ? 0 : inp.steer
+  k.steer += clamp(steerIn - k.steer, -dt * 7.5, dt * 7.5)
+  if (k.hopBuf > 0) k.hopBuf -= dt
+  const press = inp.drift && !k.driftHeld; k.driftHeld = inp.drift
+
+  if (grounded) {
+    if (!k.ground) {                                                      // aterrizaje
+      const vn = vn0
+      if (k.air > 0.12) {
+        on(EV.LAND, k, clamp(-vn / 14, 0, 1.4))
+        if (k.trick > 0) { const lv = k.trick; addBoost(k, [0, 0.7, 1.05, 1.45][lv], [0, 0.8, 0.95, 1.1][lv], BK.TRICK, on); on(EV.TRICK_LAND, k, lv) }
+      }
+      k.trick = 0; k.trickT = 0; k.airPeak = 0
+      if (inp.drift && Math.abs(k.steer) > 0.2 && k.speed > 14 && !spin && !k.locked) startDrift(k, Math.sign(k.steer), on)
+    }
+    k.ground = true; k.air = 0
+    // posar sobre la superficie
+    k.x -= f.ux * h; k.y -= f.uy * h; k.z -= f.uz * h
+    const vn = k.vx * nx + k.vy * ny + k.vz * nz; k.vx -= nx * vn; k.vy -= ny * vn; k.vz -= nz * vn
+    const e = 1 - Math.exp(-dt * 16); k.ux += (nx - k.ux) * e; k.uy += (ny - k.uy) * e; k.uz += (nz - k.uz) * e; normU(k)
+    // rumbo en el plano
+    let dn = k.dx * nx + k.dy * ny + k.dz * nz; k.dx -= nx * dn; k.dy -= ny * dn; k.dz -= nz * dn; norm(k)
+
+    k.offroad = Math.abs(lat) > f.w * 0.5 + 0.3
+    let vf = k.vx * k.dx + k.vy * k.dy + k.vz * k.dz
+
+    if (press && !spin && !k.locked && !k.drift && k.speed > 6) {           // salto corto
+      k.vx += nx * HOP; k.vy += ny * HOP; k.vz += nz * HOP; k.ground = false; k.hopBuf = 0.1; k.x += nx * 0.05; k.y += ny * 0.05; k.z += nz * 0.05
+      on(EV.HOP, k, 0)
+    }
+    if (k.drift && (!inp.drift || vf < 11 || spin)) endDrift(k, on, !spin && vf >= 11)
+
+    // giro
+    const spd = Math.abs(vf), lowT = clamp(spd / 9, 0, 1), hiT = 1 - 0.42 * clamp((spd - 18) / 34, 0, 1)
+    let yaw: number
+    if (k.drift) {
+      const into = k.steer * k.drift
+      yaw = k.drift * (0.92 + 0.72 * into) * k.turn * (surf === SURF_ICE ? 0.94 : 1)
+      if (!k.offroad) {
+        const lv0 = k.driftLv; k.driftT += dt * (0.72 + 0.45 * Math.max(0, into))
+        k.driftLv = k.driftT > DRIFT_T[2] ? 3 : k.driftT > DRIFT_T[1] ? 2 : k.driftT > DRIFT_T[0] ? 1 : 0
+        if (k.driftLv > lv0) on(EV.CHARGE, k, k.driftLv)
+      }
+      k.driftYaw += (k.drift * (0.42 + 0.2 * into) - k.driftYaw) * (1 - Math.exp(-dt * 7))
+    } else {
+      yaw = k.steer * 1.62 * hiT * lowT * k.turn * Math.sign(vf || 1)
+      k.driftYaw += (0 - k.driftYaw) * (1 - Math.exp(-dt * 8))
+    }
+    if (!k.locked) rotateDir(k, nx, ny, nz, -yaw * dt)     // steer + = derecha; giro alrededor de la normal
+    // empuje
+    const max = k.vmax * (1 + 0.008 * k.nuts) * (k.offroad && !comet && k.boostT <= 0 ? 0.62 : 1) * (k.shrinkT > 0 ? 0.78 : 1) * (1 + 0.1 * k.draft) * (comet ? 1.5 : 1)
+    const target = k.boostT > 0 ? max * (1 + 0.32 * k.boostPow) : max
+    vf = k.vx * k.dx + k.vy * k.dy + k.vz * k.dz
+    let gas = k.locked || spin ? 0 : inp.gas
+    if (k.boostT > 0 || comet) gas = Math.max(gas, 0.9)
+    const brake = k.locked || spin ? 0 : inp.brake
+    let a = 0
+    if (vf > target) a = -(vf - target) * (k.offroad ? 3.4 : 1.35) - 1.5
+    else if (gas > 0) { const r = clamp(vf / target, 0, 1); a = gas * (k.boostT > 0 ? 62 : 25 * k.acc * (1.08 - r * r * r)) }
+    else a = -clamp(vf, -5, 5) * 1.7
+    if (brake > 0) { if (vf > 1) a = -36 * brake; else if (vf > -11) a = -15 * brake }
+    if (k.locked) a = -vf * 3
+    if (spin) a = -vf * 1.1
+    vf += a * dt
+    // agarre: el vector velocidad persigue al rumbo
+    let sx = k.vx - k.dx * (k.vx * k.dx + k.vy * k.dy + k.vz * k.dz), sy = k.vy - k.dy * (k.vx * k.dx + k.vy * k.dy + k.vz * k.dz), sz = k.vz - k.dz * (k.vx * k.dx + k.vy * k.dy + k.vz * k.dz)
+    const grip = spin ? 2 : k.drift ? (surf === SURF_ICE ? 3 : 4.6) : surf === SURF_ICE ? 5 : 10
+    const slip = Math.hypot(sx, sy, sz), g = Math.exp(-grip * dt); sx *= g; sy *= g; sz *= g
+    if (!spin && vf > 5) vf += slip * (1 - g) * 0.45                          // parte del deslizamiento vuelve como avance
+    k.vx = k.dx * vf + sx; k.vy = k.dy * vf + sy; k.vz = k.dz * vf + sz
+    k.speed = vf
+    // plataformas de turbo
+    if (k.padCd <= 0) for (const b of tr.boosts) { const d = tr.delta(b.s, ns); if (d > 0 && d < b.len && Math.abs(lat - b.lat) < b.hw + 0.4) { k.padCd = 0.6; addBoost(k, 1.0, 1.05, BK.PAD, on); on(EV.PAD, k, 0); break } }
+  } else {
+    if (k.ground) {
+      on(EV.JUMP, k, 0)
+      if (!solid || rh > 0 || h > 0.4) {                                   // salida de rampa: ayuda para llegar al otro lado
+        let gap = 0; for (const q of tr.gaps) { const d = tr.delta(ns, q.s0); if (d > -14 && d < 4) gap = 1 }
+        if (gap) { const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz, min = k.vmax * 1.02; if (vf > 10 && vf < min) { const add = (min - vf) * 0.85; k.vx += f.fx * add; k.vy += f.fy * add; k.vz += f.fz * add } }
+      }
+    }
+    k.ground = false; k.air += dt; if (h > k.airPeak && solid) k.airPeak = h
+    const G = GRAV * tr.grav[i]
+    k.vx -= f.ux * G * dt; k.vy -= f.uy * G * dt; k.vz -= f.uz * G * dt
+    // control aéreo
+    if (!k.locked && !spin) {
+      rotateDir(k, k.ux, k.uy, k.uz, -k.steer * 0.62 * dt)
+      const vl = k.steer * 9 * dt; k.vx += f.rx * vl; k.vy += f.ry * vl; k.vz += f.rz * vl
+      const fw = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz
+      if (!solid && fw < k.vmax * 0.96 && fw > 8) { const p = 9 * dt; k.vx += f.fx * p; k.vy += f.fy * p; k.vz += f.fz * p }
+    }
+    // truco
+    if (press && k.trick === 0 && !spin && k.air > 0.05 && k.fallT <= 0) {
+      const big = !solid || h > 1.6 || vn0 > 7
+      k.trick = !solid ? 3 : big ? 2 : (k.air > 0.12 && rh === 0 && k.h > 0.9 ? 1 : 0)
+      if (k.trick) { k.trickT = 0; k.trickId = (k.trickId + 1 + (Math.abs(k.steer) > 0.4 ? 1 : 0)) % 5; on(EV.TRICK, k, k.trick) }
+    }
+    if (k.trick) k.trickT += dt
+    if (k.drift && k.air > 0.35) endDrift(k, on, false)
+    // orientación: se alinea con el circuito y el cabeceo sigue a la velocidad
+    const e = 1 - Math.exp(-dt * 3.2); k.ux += (f.ux - k.ux) * e; k.uy += (f.uy - k.uy) * e; k.uz += (f.uz - k.uz) * e; normU(k)
+    const dn = k.dx * k.ux + k.dy * k.uy + k.dz * k.uz; k.dx -= k.ux * dn; k.dy -= k.uy * dn; k.dz -= k.uz * dn; norm(k)
+    k.driftYaw *= Math.exp(-dt * 3)
+    k.speed = k.vx * k.dx + k.vy * k.dy + k.vz * k.dz
+    // caída
+    if (hc < -9 || (hc < -2.5 && solid && !inside)) { if (k.fallT <= 0) { k.fallT = 0.0001; on(EV.FALL, k, 0) } }
+    if (k.fallT > 0) { k.fallT += dt; if (k.fallT > 0.95 || hc < -60) respawn(k, tr, on) }
+  }
+  // singularidad
+  if (k.pullX || k.pullY || k.pullZ) { k.vx += k.pullX * dt; k.vy += k.pullY * dt; k.vz += k.pullZ * dt; k.pullX = k.pullY = k.pullZ = 0 }
+  k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt
+  // contramano
+  const along = k.dx * f.fx + k.dy * f.fy + k.dz * f.fz; k.wrongT = along < -0.35 && k.speed > 4 ? k.wrongT + dt : 0
+  // tuercas del circuito: las recoge quien llama (depende de su estado local)
+}
+
+export function respawn(k: Kart, tr: Track, on: Listener) {
+  // retrocede a suelo firme fuera de rampas y huecos
+  let s = k.s; for (let n = 0; n < 400; n++) { const i = tr.idx(s), j = tr.idx(s + 10); if (tr.solid[i] && tr.solid[j] && Math.abs(tr.U[i * 3 + 1]) > 0.55 && !nearGap(tr, s)) break; s -= 2 }
+  const d = tr.delta(k.s, s); k.prog += d; k.s = tr.wrap(s); k.lat = clamp(k.lat, -3, 3)
+  k.fallT = 0; k.respT = 1.15; k.boostT = 0; k.drift = 0; k.driftT = 0; k.driftLv = 0; k.spinT = 0; k.trick = 0; k.nuts = Math.max(0, k.nuts - 2)
+  on(EV.RESPAWN, k, 0)
+}
+function nearGap(tr: Track, s: number) { for (const g of tr.gaps) { const d = tr.delta(s, g.s0); if (d > -2 && d < 46) return true; const e = tr.delta(g.s0, s); if (e >= 0 && e < g.s1 - g.s0 + 2) return true } return false }
+
+function startDrift(k: Kart, d: number, on: Listener) { k.drift = d; k.driftT = 0; k.driftLv = 0; on(EV.DRIFT_START, k, d) }
+function endDrift(k: Kart, on: Listener, give: boolean) {
+  const lv = k.driftLv; k.drift = 0; k.driftT = 0; k.driftLv = 0
+  // el rumbo hereda parte del ángulo visual, así la salida apunta a donde miraba el kart
+  on(EV.DRIFT_END, k, lv); if (give && lv > 0) addBoost(k, DRIFT_BOOST[lv - 1], [0.75, 0.95, 1.15][lv - 1], lv, on)
+}
+function norm(k: Kart) { const l = 1 / (Math.hypot(k.dx, k.dy, k.dz) || 1); k.dx *= l; k.dy *= l; k.dz *= l }
+function normU(k: Kart) { const l = 1 / (Math.hypot(k.ux, k.uy, k.uz) || 1); k.ux *= l; k.uy *= l; k.uz *= l }
+function rotateDir(k: Kart, nx: number, ny: number, nz: number, a: number) {
+  const c = Math.cos(a), s = Math.sin(a), cx = ny * k.dz - nz * k.dy, cy = nz * k.dx - nx * k.dz, cz = nx * k.dy - ny * k.dx
+  k.dx = k.dx * c + cx * s; k.dy = k.dy * c + cy * s; k.dz = k.dz * c + cz * s; norm(k)
+}
+
+/** Choque entre karts: mueve solo a `k` (cada autoridad mueve lo suyo). */
+export function collide(k: Kart, x: number, y: number, z: number, vx: number, vy: number, vz: number, mass: number, on: Listener): boolean {
+  const dx = k.x - x, dy = k.y - y, dz = k.z - z, d2 = dx * dx + dy * dy + dz * dz, R = RAD * 2
+  if (d2 > R * R || d2 < 1e-6 || k.respT > 0) return false
+  const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d, sh = mass / (mass + k.mass), pen = R - d
+  const up = nx * k.ux + ny * k.uy + nz * k.uz
+  let tx = nx - k.ux * up * 0.9, ty = ny - k.uy * up * 0.9, tz = nz - k.uz * up * 0.9
+  k.x += tx * pen * sh; k.y += ty * pen * sh; k.z += tz * pen * sh
+  const rv = (k.vx - vx) * nx + (k.vy - vy) * ny + (k.vz - vz) * nz
+  if (rv < 0) { const j = -rv * 1.25 * sh + 1.6 * sh; k.vx += tx * j; k.vy += ty * j; k.vz += tz * j; if (rv < -1.5) { on(EV.BUMP, k, -rv); return true } }
+  return false
+}
