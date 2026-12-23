@@ -45,7 +45,7 @@ export interface Settings {
 
 // ---------- HUD (el juego lo rellena cada fotograma; objeto reutilizado, no guardar referencias) ----------
 export interface TowerRow { slot: number; num: string; name: string; color: string; gapMs: number; isMe: boolean; finished: boolean; isBot: boolean }
-export interface HudState {
+export interface HudState { track: number;
   visible: boolean
   mode: Mode
   place: number; total: number

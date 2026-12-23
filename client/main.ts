@@ -145,7 +145,11 @@ gov.show(settings.showFps)
 // ---------- bucle ----------
 function size() { e.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, CAP ? +(Q.get('dpr') ?? 1) : 2)) } size(); addEventListener('resize', size)
 let last = 0
+// en captura las animaciones CSS siguen el reloj virtual, no el real
+const virt = new WeakMap<Animation, number>(); let vt = 0
+function virtual(dt: number) { vt += dt * 1000; for (const a of document.getAnimations()) { let t0 = virt.get(a); if (t0 === undefined) { virt.set(a, t0 = vt); a.pause() } if (t0 < 0) continue; if (vt - t0 >= Number(a.effect?.getComputedTiming().endTime ?? 0)) { virt.set(a, -1); a.finish() } else a.currentTime = vt - t0 } }
 function frame(dt: number) {
+  if (CAP) virtual(dt)
   const inp = ctl.poll(dt), s = ui.current
   if (ses && !paused) ses.tick(dt)
   if (scene === 'demo' || scene === 'stage') { const want = s === 'driver' || s === 'lobby' && innerWidth > innerHeight ? 'stage' : 'demo'; if (want !== scene) { setScene(want); if (want === 'stage') preview(host.loadout) } if (demo) { if (scene === 'demo') demoSes!.tick(dt); if (scene === 'demo') demo.frame(dt, inp); else { demo.w.update(dt, e.cam.position); stageCam(dt) } e.render(dt) } }

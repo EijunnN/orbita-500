@@ -131,10 +131,7 @@ export function createUI(root: HTMLElement, host: GameHost): GameUI {
     setLoading: boot.load,
     setLobby(l: LobbyState) { ctx.lobby = l; ctx.flow.mode = 'online'; lobby.set(l); if (current === 'online') show('lobby') },
     setResults(r: Results) { ctx.results = r; if (current === 'results') results.set(r) },
-    hud(s: HudState) { if (current === 'race' && shown === 'race') { if (lastTrack < 0) { ctx.flow.mode = s.mode; lastTrack = 0; hud.setTrack(host.trackOutline(trackNow())) } hud.frame(s) } },
+    hud(s: HudState) { if (current === 'race' && shown === 'race') { if (lastTrack < 0) { ctx.flow.mode = s.mode; lastTrack = 0; hud.setTrack(host.trackOutline(s.track)) } hud.frame(s) } },
     event(e: HudEvent) { if (shown === 'race') hud.event(e) },
   }
-  function trackNow(): number { return ctx.flow.mode === 'online' ? ctx.lobby?.track ?? 0 : ctx.flow.mode === 'gp' ? gpTrack() : ctx.flow.track }
-  /** En copa la pista avanza con cada carrera; los resultados dicen por cuál íbamos. */
-  function gpTrack(): number { const r = ctx.results; return r && r.mode === 'gp' && r.race < r.races ? (r.track + 1) % 4 : ctx.flow.track }
 }
