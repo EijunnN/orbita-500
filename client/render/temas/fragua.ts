@@ -199,7 +199,7 @@ export const fragua: Theme = {
     }
     { const a: number[] = [], b: number[] = []; for (let i = 0; i < m.volc.length; i += 5) if (m.volc[i + 4]) { a.push(m.volc[i], m.volc[i + 1], m.volc[i + 2], m.volc[i + 3]); b.push(i, 0) } addI(inst(quad(), { aA: [a, 4], aB: [b, 2] }), e.shader(PLUME_V, PLUME_F, {}, PRE), 6) }
 
-    for (const [n, D] of [['fino', [32, 50, 90, 130][q.tier]], ['medio', [45, 100, 210, 320][q.tier]]] as [string, number][]) { const fs = v.group.children.filter(o => o.name.startsWith(n)) as THREE.Mesh[], sp = fs.map(o => o.geometry.boundingSphere!.clone().applyMatrix4(o.matrixWorld)); v.update2.push((_t, _d, c) => { for (let i = 0; i < fs.length; i++) fs[i].visible = sp[i].center.distanceTo(c) - sp[i].radius < D }) }
+    for (const [n, D] of [['fino', [22, 50, 90, 130][q.tier]], ['medio', [34, 100, 210, 320][q.tier]], ['brillo', q.tier ? 1e9 : 200]] as [string, number][]) { const fs = v.group.children.filter(o => o.name.startsWith(n)) as THREE.Mesh[], sp = fs.map(o => o.geometry.boundingSphere!.clone().applyMatrix4(o.matrixWorld)); v.update2.push((_t, _d, c) => { for (let i = 0; i < fs.length; i++) fs[i].visible = sp[i].center.distanceTo(c) - sp[i].radius < D }) }
 
     // ---------- piezas móviles ----------
     const mat = e.shader(WORLD_V, litF(true), u as unknown as Record<string, THREE.IUniform>, { defines: { INST: 1 } }); v.own(mat)
@@ -215,7 +215,7 @@ export const fragua: Theme = {
       if (mv) im.frustumCulled = false; else { const bx = new THREE.Box3(); for (const b of base) bx.expandByPoint(B0.setFromMatrixPosition(b)); const s = new THREE.Sphere(); bx.getBoundingSphere(s); s.radius += bs.radius + bs.center.length() + 6; g.boundingSphere = s; im.boundingSphere = s }
       v.group.add(im); im.updateMatrixWorld(); e.addCaster(im, 'i', true, false); v.own(g, im); grp.push({ im, nd, base, mv })
     }
-    if (q.tier === 0) for (const k of e.casters) if (k.userData.dk === 'i') k.userData.off = true // en calidad baja, sin sombra de rocas, robots ni máquinas
+    if (q.tier === 0) for (const k of e.casters) if (k.userData.dk === 'i' || k.name.startsWith('medio') || k.name === 'ramps') k.userData.off = true // en calidad baja solo dan sombra el terreno y lo grande
     const far2 = q.tier === 0 ? 150 : q.tier === 1 ? 320 : 1e9
     const upright = (s: number, lat: number, y: number) => { tr.at(s, f); X.set(f.rx, 0, f.rz).normalize(); Zv.crossVectors(X, Y); M.makeBasis(X, Y, Zv); M.setPosition(f.px + X.x * lat, y, f.pz + X.z * lat) }
     v.update2.push((t, _dt, cam) => {
@@ -225,7 +225,7 @@ export const fragua: Theme = {
           const n = G.nd[j]
           if (n.k === 'rot') { L.makeRotationZ(t * n.a + n.c); M.multiplyMatrices(G.base[j], L) }
           else if (n.k === 'slam') { const k = ((t + n.c * n.b) % n.b) / n.b, y = k < .05 ? 1 - (k / .05) ** 2 : k < .2 ? .03 * Math.sin((k - .05) / .15 * 9.4) * (1 - (k - .05) / .15) : k < .8 ? ((k - .2) / .6) * ((k - .2) / .6) * (3 - 2 * (k - .2) / .6) : 1; L.makeTranslation(0, Math.max(0, y) * n.a, 0); M.multiplyMatrices(G.base[j], L) }
-          else if (n.k === 'haz') { const h = tr.hazards[n.a]; tr.at(h.s, f); const la = tr.hazardLat(h, t); M.set(f.rx, f.ux, -f.fx, f.px + f.rx * la, f.ry, f.uy, -f.fy, f.py + f.ry * la, f.rz, f.uz, -f.fz, f.pz + f.rz * la, 0, 0, 0, 1) }
+          else if (n.k === 'haz') { const h = tr.hazards[n.a]; tr.at(h.s, f); const la = tr.hazardLat(h, (v as unknown as { raceT?: number }).raceT ?? t); M.set(f.rx, f.ux, -f.fx, f.px + f.rx * la, f.ry, f.uy, -f.fy, f.py + f.ry * la, f.rz, f.uz, -f.fz, f.pz + f.rz * la, 0, 0, 0, 1) }
           else { const L0 = n.b - n.a, s = n.a + L0 * (.5 - .5 * Math.cos(t * 6.283 / n.c)); if (n.k === 'crane') upright(s, 4, 15.6); else upright(s, -17.5 + 3 * Math.sin(t * .31), 16.6) }
           G.im.setMatrixAt(j, M)
         }
