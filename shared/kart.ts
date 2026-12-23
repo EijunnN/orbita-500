@@ -90,10 +90,11 @@ export function addBoost(k: Kart, t: number, pow: number, kind: number, on: List
 }
 export function hitKart(k: Kart, kind: number, on: Listener): boolean {
   if (k.invT > 0 || k.cometT > 0 || k.respT > 0 || k.fallT > 0) return false
+  const air = !k.ground && k.air > 0.12 && kind !== 3; if (air) kind = 2   // en pleno vuelo: a dar vueltas de campana
   k.spinKind = kind; k.spinT = kind === 2 ? 1.55 : kind === 3 ? 0.5 : 1.15; k.invT = k.spinT + 1.6
   k.drift = 0; k.driftT = 0; k.driftLv = 0; k.boostT = 0
-  const m = kind === 2 ? 0.25 : kind === 3 ? 0.7 : 0.35; k.vx *= m; k.vy *= m; k.vz *= m
-  if (kind === 2) { k.vx += k.ux * 9.5; k.vy += k.uy * 9.5; k.vz += k.uz * 9.5; k.ground = false }
+  const m = air ? 0.82 : kind === 2 ? 0.25 : kind === 3 ? 0.7 : 0.35; k.vx *= m; k.vy *= m; k.vz *= m
+  if (kind === 2) { const j = air ? 5 : 9.5; k.vx += k.ux * j; k.vy += k.uy * j; k.vz += k.uz * j; k.ground = false; k.trick = 0; k.trickId = 0 }
   if (kind === 3) k.shrinkT = 4.5
   k.nuts = Math.max(0, k.nuts - 3)
   on(EV.HIT, k, kind); return true

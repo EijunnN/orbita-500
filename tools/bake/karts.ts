@@ -51,6 +51,21 @@ const HEAD = pt('#FFF4D6', .1, 0, 0, DK.head), TAIL = pt('#FF2A1A', .15, 0, 0, D
 const pipe = (g: G, p: V3, r: number, L: number, tilt = 0) => g.at(mul(T(...p), RX(-Math.PI / 2 + tilt)), () => { g.set(CHR); g.lathe([[r, -L], [r, -.01], [r * 1.12, 0], [r * 1.12, .02], [r * .9, .022], [r * .82, 0]], 18); g.set(pt('#2A1C1A', .7, 0, 0, DK.exh)); g.lathe([[r * .82, 0], [r * .74, -.06], [0, -.075]], 16) })
 const seat = (m: Model) => m.sdf(p => { let d = rbox(p, [0, .5, -.36], [.27, .1, .3], .08); d = smin(d, rbox(rotX([p[0], p[1] - .5, p[2] + .62], .18).map((v, i) => v + [0, .5, -.62][i]) as V3, [0, .72, -.62], [.24, .28, .05], .05), .05); return smax(d, -ell(p, [0, .66, -.36], [.21, .16, .22]), .04) }, [-.34, .36, -.82], [.34, 1.06, .02], .016, 800, solid(SEAT.c, SEAT.ro, 0, 0, DK.cloth), B.BODY)
 
+/** bajos: se ven en cada voltereta, así que llevan transmisión, escapes, cárter y dorsal */
+function under(m: Model, f: F, j: V3[], pal: [string, string] = ['#3A3848', '#FFB01F']) {
+  const yAt = (x: number, z: number) => hit(f, [x, -.4, z], [0, 1, 0])?.p[1] ?? .2, g = new G(); g.crease = .7; const wf = j[B.WFL], wr = j[B.WRL], y0 = Math.min(yAt(0, 0), yAt(.2, -.3), yAt(0, .5))
+  // número gigante y banda
+  patch(m, f, { c: (u, v) => [-.2 + u * .4, -.4, .62 - v * .38], d: [0, 1, 0], nu: 6, nv: 6, mt: NUM, uv: true, off: .006 })
+  for (const x of [-.29, .25]) patch(m, f, { c: (u, v) => [x + v * .04, -.4, -.85 + u * 1.75], d: [0, 1, 0], nu: 16, nv: 1, mt: P1, off: .005 })
+  // túnel, diferencial y cárter
+  g.set(STEEL); g.at(mul(T(0, y0 - .012, .16), RX(-Math.PI / 2)), () => g.cyl(.042, .042, wr[2] * -1 + .06, 12, .006)); g.at(T(0, y0 - .012, wr[2]), () => g.sphere(.1, .085, .12, 14, 9)); g.set(pt('#6B7080', .35, 1, 0, DK.chrome)); g.at(T(0, y0 - .02, .12), () => g.box(.26, .07, .24, .025, 0, true)); g.set(STEEL); for (let i = 0; i < 5; i++) g.at(T(0, y0 - .058, .04 + i * .04), () => g.box(.23, .02, .014, .003, 0, true))
+  g.set(pt(pal[1], .4, 0, 0, DK.plain)); g.at(T(0, y0 - .012, -.3), () => g.box(.12, .04, .035, .008, 0, true))
+  // ejes y brazos
+  for (const [w, k] of [[wf, .1], [wr, .0]] as [V3, number][]) for (const s of [1, -1]) { const hub: V3 = [(w[0] - .1) * s, w[1], w[2]]; g.set(STEEL); g.tube([[.05 * s, y0 + .0, w[2]], hub], .02, 8); g.set(pt(pal[0], .5, .3, 0, DK.plain)); for (const q of [-.17, .17]) g.tube([[.2 * s, y0 + .005, w[2] + q], [hub[0] - .02 * s, hub[1] - .05, w[2] + q * .15]], .016, 7); g.set(P3); const a: V3 = [.33 * s, y0 + .02, w[2] - .09], b: V3 = [hub[0], hub[1] + .1, w[2] - .07]; const L = 26, pts: V3[] = []; for (let i = 0; i <= L; i++) { const t = i / L, c = t * Math.PI * 2 * 4; pts.push([a[0] + (b[0] - a[0]) * t + Math.sin(c) * .014, a[1] + (b[1] - a[1]) * t + Math.cos(c) * .032, a[2] + Math.sin(c) * .032]) } g.tube(pts, .0095, 5) }
+  // escapes
+  g.set(CHR); for (const s of [1, -1]) g.tube([[.1 * s, y0 - .01, .2], [.17 * s, y0 - .02, .05], [.17 * s, y0 - .02, -.45], [.15 * s, y0 - .015, -.8], [.14 * s, y0 + .01, -1.02]], t => .026 + (t > .45 && t < .72 ? .02 : 0), 10)
+  m.geo(g, B.BODY)
+}
 // ---------------------------------------------------------------- 0 STOCKER
 export function stocker(): KartDef {
   const m = new Model(), j = jk([.62, .27, .80], [.64, .31, -.78]), wF = j[B.WFL], wR = j[B.WRL]
@@ -99,6 +114,7 @@ export function stocker(): KartDef {
   patch(m, f, { c: (u, v) => [-.17 + u * .34, 1.2, .22 + v * .30], d: [0, -1, 0], nu: 8, nv: 7, mt: NUM, off: .005 })
   seat(m); steer(m)
   for (const [b, c, r, w] of [[B.WFL, wF, .27, .23], [B.WFR, j[B.WFR], .27, .23], [B.WRL, wR, .31, .30], [B.WRR, j[B.WRR], .31, .30]] as [number, V3, number, number][]) wheel(m, b, c, { r, w, rim: r * .6, style: 'five', ring: '#FFB01F' })
+  under(m, f, j)
   return { m, j, ex: [[.13, .2, -1.38], [-.13, .2, -1.38]], exR: .055, wr: [.27, .31] }
 }
 // ---------------------------------------------------------------- 1 COHETE
@@ -140,6 +156,7 @@ export function cohete(): KartDef {
   { const N = 16, P = (i: number, k: number): V3 => { const a = (i / N - .5) * 2.3, r = 1 - k * .22; return [Math.sin(a) * .275 * r, .735 + k * .06 - Math.abs(Math.sin(a)) * .03, .0 + Math.cos(a) * .25 * r] }; g.set(pt('#1B2A44', .05, 0, 0, DK.glass)); for (let i = 0; i < N; i++) { g.quad(P(i, 0), P(i + 1, 0), P(i + 1, 1), P(i, 1)); g.quad(P(i, 1), P(i + 1, 1), P(i + 1, 0), P(i, 0)) } g.set(CHR); g.tube(Array.from({ length: N + 1 }, (_, i) => P(i, 1)), .009, 6); g.tube(Array.from({ length: N + 1 }, (_, i) => P(i, 0)), .012, 6) }
   g.set(DARK); g.at(T(0, .13, 0), () => g.box(.5, .05, 1.7, .02)); m.geo(g, B.BODY); seat(m); steer(m)
   for (const [b, c, r, w] of [[B.WFL, wF, .27, .17], [B.WFR, j[B.WFR], .27, .17], [B.WRL, wR, .33, .25], [B.WRR, j[B.WRR], .33, .25]] as [number, V3, number, number][]) wheel(m, b, c, { r, w, rim: r * .58, style: 'moon', ring: '#F7F2E6' })
+  under(m, f, j, ['#C9CED8', '#F0432A'])
   return { m, j, ex: [[0, .45, -1.32]], exR: .19, wr: [.27, .33] }
 }
 // ---------------------------------------------------------------- 2 ROVER
@@ -167,6 +184,7 @@ export function rover(): KartDef {
   for (const s of [1, -1]) { g.crease = .6; g.at(mul(T(.24 * s, .36, -1.02), RX(-Math.PI / 2)), () => { g.set(STEEL); g.lathe([[.04, -.04], [.05, .02], [.085, .1], [.1, .16], [.092, .162], [.07, .1]], 20); g.set(pt('#2A1C1A', .7, 0, 0, DK.exh)); g.lathe([[.088, .15], [.05, .04], [0, .02]], 18) }); g.set(TAIL); g.at(T(.36 * s, .56, -1.07), () => g.box(.1, .05, .03, .01)) }
   m.geo(g, B.BODY); seat(m); steer(m)
   for (const [b, c, r, w] of [[B.WFL, wF, .33, .27], [B.WFR, j[B.WFR], .33, .27], [B.WRL, wR, .355, .31], [B.WRR, j[B.WRR], .355, .31]] as [number, V3, number, number][]) wheel(m, b, c, { r, w, rim: r * .58, style: 'mesh', knob: true })
+  under(m, tub, j)
   return { m, j, ex: [[.24, .36, -1.17], [-.24, .36, -1.17]], exR: .085, wr: [.34, .36] }
 }
 // ---------------------------------------------------------------- 3 MANTA
@@ -206,6 +224,7 @@ export function manta(): KartDef {
   { const N = 16, P = (i: number, k: number): V3 => { const a = (i / N - .5) * 2.2, r = 1 - k * .2; return [Math.sin(a) * .30 * r, .535 + k * .05, .03 + Math.cos(a) * .24 * r - k * .02] }; g.set(pt('#1B2A44', .05, 0, 0, DK.glass)); for (let i = 0; i < N; i++) { g.quad(P(i, 0), P(i + 1, 0), P(i + 1, 1), P(i, 1)); g.quad(P(i, 1), P(i + 1, 1), P(i + 1, 0), P(i, 0)) } g.set(P3); g.tube(Array.from({ length: N + 1 }, (_, i) => P(i, 1)), .008, 6) }
   m.geo(g, B.BODY); seat(m); steer(m)
   for (const [b, c, r, w] of [[B.WFL, wF, .25, .21], [B.WFR, j[B.WFR], .25, .21], [B.WRL, wR, .30, .29], [B.WRR, j[B.WRR], .30, .29]] as [number, V3, number, number][]) wheel(m, b, c, { r, w, rim: r * .64, style: 'turbine', ring: null })
+  under(m, f, j, ['#C9CED8', '#FF7DA8'])
   return { m, j, ex: [[.2, .40, -1.27], [-.2, .40, -1.27]], exR: .075, wr: [.25, .30] }
 }
 export const KART_FN = [stocker, cohete, rover, manta]
