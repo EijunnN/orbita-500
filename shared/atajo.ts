@@ -37,7 +37,7 @@ export class Atajo extends Track {
       const zA = s <= this.la, zC = s >= L - this.lc, u0 = zA ? s / this.la : zC ? (L - s) / this.lc : 1, sd = s < L / 2 ? a.l0 : a.l1, cu = Math.max(0, sm(u0) * (w + AIRE) - w), ex = zA || zC ? cu : AIRE * (1 - sm((s < L / 2 ? s - this.la : L - this.lc - s) / 16)), g = s / L
       ;(sd > 0 ? this.SL : this.SR)[k] = ex; const lib = a.abierto && g > a.abierto[0] && g < a.abierto[1] ? EDGE_OPEN : EDGE_WALL; this.EL[k] = sd > 0 && (zA || zC) ? EDGE_OPEN : lib; this.ER[k] = sd < 0 && (zA || zC) ? EDGE_OPEN : lib
     }
-    { const s = a.s0 + J * .3 - 32, i = tr.idx(s); this.lanza = { s: tr.wrap(s), lat: a.l0 * ((a.l0 < 0 ? tr.limL(i) : tr.limR(i)) - 4), len: 9, hw: 2.6 } }
+    { const s = a.s0 + J * .3 - 32, i = tr.idx(s); this.lanza = { s: tr.wrap(s), lat: a.l0 * ((a.l0 < 0 ? tr.limL(i) : tr.limR(i)) - 4.4), len: 12, hw: 3.2 } }
     for (const g of a.turbo ?? []) this.boosts.push({ s: g * L, lat: 0, len: 9, hw: 2.6 })
     for (const g of a.rampa ?? []) this.ramps.push({ s0: g * L, len: 9, h: 1.8, lat: 0, hw: w / 2 - .4 })
   }

@@ -16,7 +16,7 @@ Mantén el derrape para cargar uno de tres turbos. En un salto, mantén el mismo
 
 **Todo se rompe.** Un cometa, un charco de plasma, un disco, una singularidad o un buen trompazo contra el muro arrancan trozos de la propia pista, del muro y del decorado, y el agujero es de verdad: si no lo esquivas o lo saltas, te caes. Al cabo de diez o veinte segundos los mismos trozos vuelven volando a su sitio.
 
-**Atajos.** En cada circuito hay un tramo de muro señalado con flechas y un letrero «ATAJO» (dos en la Cinta Infinita). Pisa el turbo que hay justo antes y embístelo: el muro revienta como una cremallera y entras en una segunda cinta que ahorra más o menos un segundo. Sin turbo, rebotas. Mientras el muro no se rehace, el paso está abierto para todos.
+**Atajos.** En cada circuito hay un tramo de muro que se rompe (dos en los Anillos de Saturno y en la Cinta Infinita). Se anuncia desde lejos: columna de luz, letrero «ATAJO», flechas en el asfalto y aviso en pantalla con el lado y los metros. Sigue las flechas, pisa el turbo que hay justo antes y arrímate: el muro revienta como una cremallera y entras en una segunda cinta que ahorra entre uno y tres segundos. Sin turbo, rebotas; si llegas volando, pasas por encima. Mientras el muro no se rehace, el paso está abierto para todos.
 
 ## Desarrollo
 

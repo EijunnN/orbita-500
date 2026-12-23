@@ -11,7 +11,7 @@ Varias personas trabajan a la vez en este mismo directorio. Toca SOLO tus archiv
 No edites kit.ts, road.ts, pack.ts, mats.ts, world.ts, shaders.ts, sky.ts, track.ts, kart.ts: si algo no te sirve, haz tu variante en tus archivos; si crees que hay un bug común, dilo en el informe final. No hagas commits ni toques git. Hay un servidor de desarrollo ya corriendo en http://localhost:5173 (empaqueta al vuelo): no lo pares ni arranques otro ahí. Temporales en `.cap/<id>/` (tools/view.ts usa `.cap/_v*.png`: copia `tools/view.ts` a `.cap/<id>/view.ts` con otro prefijo para no pisaros).
 
 ## El trazado
-- `bun tools/plot.ts` dibuja plantas y dice `err` (tiene que cerrar: err ≲ 2, usa `flex:true` en 2–3 rectas para que cierre). Longitud 1450–1800 m, vuelta ≈ 36–42 s.
+- `bun tools/plot.ts` dibuja plantas y dice `err` (tiene que cerrar: err ≲ 2, usa `flex:true` en 2–3 rectas para que cierre). Longitud 2450–3600 m, vuelta ≈ 50–70 s. Curvas de radio ≥ 75–80 m y, **después de cada recepción, al menos 180 m de recta**: el que aterriza lanzado tiene que poder gastar esa velocidad.
 - `bun tools/sim.ts <n>` corre una vuelta con bots: 0 caídas, y mira los golpes contra el muro.
 - El jugador quiere saltos **tipo NASCAR Rumble / Crash Nitro Kart: vuelos largos dando vueltas de campana en el aire**. Mínimo 2 vacíos grandes (2–3,5 s en el aire; `gap:true` precedido de rampa con `g` alta y seguido de recepción que baja, `grav` 0,72–0,85) y 2–3 `ramp` sueltas. Que las dos mitades del salto se vean espectaculares desde el aire: es el momento estrella.
 - Curvas amplias con peralte generoso, ancho 13–19, nunca un codo cerrado sin peralte. Tramos con nombre (`zone`) para colocar el decorado. 3–4 filas de cajas `items`, tuercas, turbos. 1–3 `hazard` móviles si aportan (el objeto visible lo pones en `extra`, posición con `tr.hazardLat(h, t)`).
@@ -19,7 +19,7 @@ No edites kit.ts, road.ts, pack.ts, mats.ts, world.ts, shaders.ts, sky.ts, track
 ## Los atajos
 - `atajos: [{ s0, l0, s1, l1, alto, junta: 94, tenso, turbo, rampa, abierto }]`: empieza en `s0` por el lado `l0` (-1 izquierda, 1 derecha) y termina en `s1` por `l1`. No hay que volver a hornear.
 - Criterio: radio ≥ 42 m, cambios de rasante con radio ≥ 100 m (si no, el kart despega y pierde la dirección), pendiente ≤ 0,36, ahorro de 30–170 m y poco decorado en medio. Un turbo cada 60–70 m.
-- Tiene que ganar 0,7–1,8 s a quien va por la pista y no tirar a nadie: se mide con bots obligados a tomarlo.
+- Tiene que ganar 1–3 s a quien va por la pista y no tirar a nadie, y quien va a por él tiene que entrar casi siempre: `bun tools/atajos.ts <n>` obliga a los bots a intentarlo y cuenta cuántos entran (hoy, 95–100 %); con `no` al final, cuántos entran sin querer (hoy, 0–1 %).
 - Las pistas sin suelo (`free: true`, Cinta Infinita) llevan la gravedad pegada a la cinta y el cierre lo calcula `infinita.cierre.ts`.
 
 ## El horneado

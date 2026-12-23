@@ -1,5 +1,5 @@
 // Cierra la «cinta libre» en 3D: retoca lo mínimo el borrador (largos y giros) hasta que el final cae en el principio
-// con la misma orientación y sin que la cinta pase cerca de sí misma. Uso: bun tools/cerrar.ts  -> shared/pistas/infinita.cierre.ts
+// con la misma orientación y sin que la cinta pase cerca de sí misma. Uso: bun tools/cerrar.ts [semilla] [intentos] [salida]  -> shared/pistas/infinita.cierre.ts
 import { Track, type Seg, type TrackDef } from '../shared/track'
 import { borrador } from '../shared/pistas/infinita'
 const D: TrackDef = { id: 'x', free: true, defW: 20, start: { x: 0, y: 0, z: 0, heading: 0 }, segs: [] }
@@ -26,7 +26,7 @@ const sq = (r: number[]) => r.reduce((a, b) => a + b * b, 0)
 function solve(A: number[][], b: number[]) { const n = b.length; for (let i = 0; i < n; i++) { let p = i; for (let k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k; [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]]; for (let k = i + 1; k < n; k++) { const f = A[k][i] / A[i][i]; if (!f) continue; for (let c = i; c < n; c++) A[k][c] -= f * A[i][c]; b[k] -= f * b[i] } } const x = Array(n).fill(0); for (let i = n; i--;) { let s = b[i]; for (let c = i + 1; c < n; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i] } return x }
 let sd = +(process.argv[2] ?? 1); const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647
 let best: { x: number[]; c: number } | null = null; const t0 = performance.now()
-for (let tr = 0; tr < +(process.argv[3] ?? 6) && performance.now() - t0 < 50000; tr++) {
+for (let tr = 0; tr < +(process.argv[3] ?? 6) && performance.now() - t0 < 40000; tr++) {
   let x = P.map(() => tr ? (rnd() - .5) * 1.1 : 0), r = res(x), c = sq(r), lam = 1
   for (let it = 0; it < 70; it++) {
     const J = P.map((_, i) => { const y = [...x]; y[i] += 2e-3; const q = res(y); return q.map((v, k) => (v - r[k]) / 2e-3) })
@@ -37,4 +37,4 @@ for (let tr = 0; tr < +(process.argv[3] ?? 6) && performance.now() - t0 < 50000;
 }
 const x = best!.x; res(x, true); const S = segs(x).map(s => [+s.len.toFixed(3), +s.turn!.toFixed(4), +s.pitch!.toFixed(4), +s.roll!.toFixed(4)])
 S.forEach((s, q) => console.log(String(q).padStart(2), borrador[q].zone!.padEnd(9), s.map((v, k) => v.toFixed(0).padStart(5) + (Math.abs(v - base[q][k]) > .5 ? '(' + (v - base[q][k]).toFixed(0) + ')' : '')).join(' ')))
-await Bun.write('shared/pistas/infinita.cierre.ts', '// generado por tools/cerrar.ts: [largo, turn, pitch, roll] de cada tramo ya cerrado\nexport const cierre: number[][] = [\n' + S.map(s => '  [' + s.join(', ') + '],').join('\n') + '\n]\n')
+await Bun.write(process.argv[4] ?? 'shared/pistas/infinita.cierre.ts', '// generado por tools/cerrar.ts: [largo, turn, pitch, roll] de cada tramo ya cerrado\nexport const cierre: number[][] = [\n' + S.map(s => '  [' + s.join(', ') + '],').join('\n') + '\n]\n')

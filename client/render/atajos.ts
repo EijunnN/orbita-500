@@ -7,6 +7,7 @@ import type { Engine } from './engine'
 import type { Ruina } from '../../shared/ruina'
 import { LIGHT_PARS } from './shaders'
 
+const sm = (t: number) => t * t * (3 - 2 * t)
 const CE = 7, TA = 7                                                          // celda de búsqueda y ancho del talud
 /** quita del mundo lo que estorba en el hueco de los atajos: ejemplares sueltos enteros y, de las mallas, los triángulos que lo cruzan. `simula` solo cuenta */
 export function despeja(w: World, ats: Atajo[], simula = false) {
@@ -73,6 +74,8 @@ export function despeja(w: World, ats: Atajo[], simula = false) {
     }
     if (!simula && b.length < a.length) w.meta.ins[n] = b
   }
+  // y el público que se quedaría sentado en la cinta (o en el aire, sin su puesto)
+  { const a = w.meta.crowd as number[] | undefined; if (a && !simula) { const b: number[] = []; for (let i = 0; i < a.length; i += 4) if (!dentro(a[i], a[i + 1], a[i + 2], 2.5) && !dentro(a[i], a[i + 1] + 1.6, a[i + 2], 2.5)) b.push(a[i], a[i + 1], a[i + 2], a[i + 3]); if (b.length < a.length) w.meta.crowd = b } }
   // chorros y nieblas que quedarían justo encima
   for (const [n, r] of [['geis', 6], ['niebla', 16]] as const) { const a = w.meta[n] as number[] | undefined; if (!a || simula) continue; const b: number[] = []; for (let i = 0; i < a.length; i += 4) { let d = 1e9; for (const l of rej.values()) for (const p of l) d = Math.min(d, (p.x - a[i]) ** 2 + (p.z - a[i + 2]) ** 2); if (d > r * r) b.push(a[i], a[i + 1], a[i + 2], a[i + 3]) } w.meta[n] = b }
   return out
@@ -96,17 +99,37 @@ void main(){vec3 N=normalize(vN),V=normalize(uCam-vP);float w=1./gl_FragCoord.w,
   else{hw=k>3.2?hw:2.6;float u=x/hw,l=(s+abs(x)*.8)/2.1-uTime*2.6,q=fract(l);float m=smoothstep(.0,.06,q)*smoothstep(.56,.48,q);c=uAC[0]*.2;e=uAC[1]*m*3.2+uAC[2]*smoothstep(.86,.93,abs(u))*3.;}
   vec3 L=c*(ambient(N)+uSunCol*max(dot(N,uSunDir),0.)*sh);vec3 R=reflect(-V,N);float fr=.05+.7*pow(1.-max(dot(N,V),0.),5.);L+=texture(uEnv,R).rgb*uEnvInt*fr*(1.-ro);
   o=vec4(fogIt(L+e,vP),1.);}`
-// letrero flotante delante del muro que tapa la entrada
-const SV = /* glsl */`in vec2 aUv;out vec2 vU;out vec3 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=aUv;gl_Position=projectionMatrix*viewMatrix*w;}`
-const SF = /* glsl */`in vec2 vU;in vec3 vP;layout(location=0) out vec4 o;uniform vec3 uAC[3];uniform sampler2D uTx;uniform float uAb,uLg;
-void main(){float w=1./gl_FragCoord.w;vec2 u=vU;float a=0.;vec3 c=uAC[1];
-  if(u.y>1.){float t=texture(uTx,vec2(u.x,u.y-1.)).r;a=t*(.85+.15*sin(uTime*9.));c=mix(uAC[1],vec3(1.),.35)*1.7;}
-  else{float s=u.x*uLg,q=fract((s+abs(u.y-.5)*3.2)/4.4-uTime*1.5);float m=smoothstep(0.,.04,q)*smoothstep(.46,.42,q);float b=smoothstep(.1,.04,min(u.y,1.-u.y));a=max(m*.75,b*.9);a*=smoothstep(0.,.06,u.x)*smoothstep(1.,.94,u.x);c*=1.6;}
-  a*=mix(1.,.22,uAb)*smoothstep(2.5,9.,w)*smoothstep(330.,220.,w);o=vec4(c*a,0.);}`
+// Señal de entrada, pensada para leerse a 300 m: cartel de cara a la pista, columna de luz, aros sobre la boca, flechas en el suelo que llevan hasta el muro y el muro pintado.
+// aK: 0 muro, 1 cartel, 2 flechas del suelo, 3 columna de luz, 4 aro
+const SV = /* glsl */`uniform vec3 uCam;in vec2 aUv;in vec4 aK;in vec3 aC;out vec2 vU;out vec3 vP;flat out vec4 vK;void main(){vec4 w=modelMatrix*vec4(position,1.);
+  if(aK.x>.5&&aK.x<1.5)w.xyz=aC+(w.xyz-aC)*clamp(length(aC-uCam)/120.,1.,2.1); // el cartel crece con la distancia: a 250 m se lee igual
+  if(aK.x>2.5&&aK.x<3.5){vec3 u=normalize(aK.yzw),d=w.xyz-uCam;vec3 r=normalize(cross(u,d));w.xyz+=r*aUv.x*max(6.5,length(d)*.026);}
+  vP=w.xyz;vU=aUv;vK=aK;if(aK.x>.5&&aK.x<1.5)w.xyz=mix(uCam,w.xyz,.6); // mismo sitio en pantalla, más cerca en profundidad: ni un árbol ni una torre lo tapan
+  gl_Position=projectionMatrix*viewMatrix*w;}`
+const SF = /* glsl */`in vec2 vU;in vec3 vP;flat in vec4 vK;layout(location=0) out vec4 o;uniform vec3 uAC[3];uniform sampler2D uTx;uniform float uAb,uTime;
+void main(){float w=1./gl_FragCoord.w,k=vK.x,a=0.,al=0.,lat=.5+.5*sin(uTime*7.);vec3 c=uAC[1],b=mix(uAC[1],vec3(1.),.45);
+  if(k<.5){ // bandas en cuña que corren hacia la boca, sobre el propio muro
+    float s=vU.x*vK.y,q=fract((s+abs(vU.y-.5)*5.)/6.-uTime*1.6);float m=smoothstep(0.,.05,q)*smoothstep(.55,.5,q),e=smoothstep(.09,.03,min(vU.y,1.-vU.y));
+    a=max(m*(.6+.4*lat),e)*smoothstep(0.,.05,vU.x)*smoothstep(1.,.95,vU.x);al=min(1.,a);c*=1.15;a*=1.-uAb;al*=1.-uAb;}
+  else if(k<1.5){vec4 t=texture(uTx,vec2(vU.x,(vU.y+vK.y)*.5));float q=fract((vK.y<.5?1.-vU.x:vU.x)*5.-uTime*1.4);float f=t.g*(.35+1.5*smoothstep(0.,.1,q)*smoothstep(.65,.3,q));
+    c=mix(uAC[1]*.05,b*1.9,t.r)+uAC[1]*(f*1.7+t.b*(1.1+.9*lat));a=1.;al=.88*step(.02,t.a);c*=al;}
+  else if(k<2.5){ // u: metros, v: -1..1
+    float ax=abs(vU.y),q=fract((vU.x+ax*2.6)/9.-uTime*1.9),aw=fwidth(vU.x)/9.+.01;float m=smoothstep(0.,aw,q)*smoothstep(.5+aw,.5,q)*smoothstep(1.,.9,ax);
+    float on=pow(max(0.,1.-abs(fract(vU.x/60.-uTime*.62)-.5)*2.),3.);a=m*(.62+.75*on)*smoothstep(0.,30.,vU.x)*smoothstep(260.,140.,w);al=m*.9*smoothstep(0.,30.,vU.x);c=mix(c,b,on*.22);}
+  else if(k<3.5){float x=abs(vU.x),h=vU.y;float n=exp(-x*x*22.)*1.5+exp(-x*x*3.5)*.5*(1.-x);float r=.75+.25*sin(h*46.-uTime*7.);
+    a=n*pow(1.-h,1.5)*r*smoothstep(0.,.015,h)*.95*smoothstep(10.,45.,w);al=min(.8,a*.6);c=mix(uAC[1],b,exp(-x*x*22.)*.7);}
+  else{float y=vU.y,e=max(smoothstep(.16,.02,y),smoothstep(.84,.98,y));float q=fract(vU.x*16.+uTime*.7);float m=smoothstep(.0,.06,q)*smoothstep(.62,.56,q);
+    a=(e*1.6+m*.95)*(.75+.6*lat);al=min(1.,a);c=mix(uAC[1],uAC[2],vK.y)*1.25;}
+  float f=smoothstep(2.5,9.,w);if(k>.5&&k<1.5||k>3.5)f*=smoothstep(700.,520.,w);else if(k<.5)f*=smoothstep(420.,300.,w);
+  o=k>.5&&k<1.5?vec4(c*f,al*f):vec4(c*a*f,al*f);}`
 
-/** textura con la palabra, dibujada una vez */
+/** textura del cartel: abajo la versión con flechas a la izquierda y arriba a la derecha. r: letras, g: flechas, b: marco */
 let letra: THREE.CanvasTexture | null = null
-const rotulo = () => { if (letra) return letra; const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const g = c.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 expanded 128px Anybody, sans-serif`; g.fillText('ATAJO', 512, 88, 700); for (const [x, d] of [[92, 1], [168, 1], [856, 1], [932, 1]]) { g.beginPath(); g.moveTo(x - 26 * d, 26); g.lineTo(x + 22 * d, 80); g.lineTo(x - 26 * d, 134); g.lineTo(x - 2 * d, 134); g.lineTo(x + 46 * d, 80); g.lineTo(x - 2 * d, 26); g.fill() } letra = new THREE.CanvasTexture(c); letra.generateMipmaps = true; letra.minFilter = THREE.LinearMipmapLinearFilter; letra.anisotropy = 8; return letra }
+const rotulo = () => { if (letra) return letra; const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d')!
+  for (const [y0, d] of [[256, -1], [0, 1]]) { g.save(); g.translate(512, y0 + 128); g.beginPath(); g.roundRect(-500, -116, 1000, 232, 44); g.fillStyle = '#000'; g.fill(); g.lineWidth = 15; g.strokeStyle = '#00f'; g.stroke()
+    g.fillStyle = '#f00'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 expanded 168px Anybody, sans-serif`; g.fillText('ATAJO', -118 * d, 12, 640)
+    g.fillStyle = '#0f0'; for (let i = 0; i < 3; i++) { const x = (258 + i * 78) * d; g.beginPath(); g.moveTo(x - 26 * d, -72); g.lineTo(x + 34 * d, 0); g.lineTo(x - 26 * d, 72); g.lineTo(x + 12 * d, 72); g.lineTo(x + 72 * d, 0); g.lineTo(x + 12 * d, -72); g.fill() } g.restore() }
+  letra = new THREE.CanvasTexture(c); letra.generateMipmaps = true; letra.minFilter = THREE.LinearMipmapLinearFilter; letra.anisotropy = 4; return letra }
 
 export class AtajosVista {
   private abre: { value: number }[] = []
@@ -133,15 +156,22 @@ export class AtajosVista {
         const m = new THREE.Mesh(G, mat); m.name = 'atajo:' + a.i + ':' + s0; m.matrixAutoUpdate = false; grupo.add(m); m.updateMatrixWorld(); e.addCaster(m, 's', true, true)
       }
       // turbo de lanzamiento, sobre la propia pista
-      { const b = a.lanza, P: number[] = [], N: number[] = [], Q: number[] = [], K: number[] = [], I: number[] = []; for (let k = 0; k <= 6; k++) { tr.at(b.s + b.len * k / 6, g); for (const x of [-1, 1]) { const la = b.lat + x * b.hw; P.push(g.px + g.rx * la + g.ux * .035, g.py + g.ry * la + g.uy * .035, g.pz + g.rz * la + g.uz * .035); N.push(g.ux * 127, g.uy * 127, g.uz * 127, 0); Q.push(x * b.hw, b.len * k / 6, b.hw, 0); K.push(3, 0, 0, 0) } if (k < 6) { const o = k * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2) } }
+      { const b = a.lanza, P: number[] = [], N: number[] = [], Q: number[] = [], K: number[] = [], I: number[] = []; for (let k = 0; k <= 6; k++) { tr.at(b.s + b.len * k / 6, g); for (const x of [-1, 1]) { const la = b.lat + x * b.hw; P.push(g.px + g.rx * la + g.ux * .035, g.py + g.ry * la + g.uy * .035, g.pz + g.rz * la + g.uz * .035); N.push(g.ux * 127, g.uy * 127, g.uz * 127, 0); Q.push(x * b.hw, b.len * k / 6, b.hw, 0); K.push(3.3, 0, 0, 0) } if (k < 6) { const o = k * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2) } }
         const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); G.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(N), 4, true)); G.setAttribute('aQ', new THREE.BufferAttribute(new Float32Array(Q), 4)); G.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(K), 4)); G.setIndex(I); G.computeBoundingSphere(); own(G); const q = new THREE.Mesh(G, mat); q.name = 'atajo:lanza' + a.i; q.matrixAutoUpdate = false; grupo.add(q); q.updateMatrixWorld() }
-      // letrero de entrada: banda de flechas pegada por delante del muro y la palabra encima
-      { const J = a.a.junta ?? 78, sd = a.a.l0, d0 = J * .3, lg = J * .62, P: number[] = [], U: number[] = [], I: number[] = [], n = 24; let o = 0
-        for (let k = 0; k <= n; k++) { const s = a.s0 + d0 + lg * k / n, i = tr.idx(s), la = sd * ((sd < 0 ? tr.limL(i) : tr.limR(i)) + .18); for (const [h, v] of [[1.55, 0], [2.75, 1]]) { const p = tr.point(s, la, h); P.push(p.x, p.y, p.z); U.push(k / n, v) } if (k < n) { I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2) } o += 2 }
-        const s = a.s0 + d0 + lg * .5, i = tr.idx(s), lim = sd < 0 ? tr.limL(i) : tr.limR(i), W = 19, H = W * 160 / 1024 * 1.1; for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const p = tr.point(s, sd * (lim + 1.2) + (u - .5) * W, 3.4 + v * H); P.push(p.x, p.y, p.z); U.push(u, 1 + Math.max(.001, v)) } I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3)
-        const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); G.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(U), 2)); G.setIndex(I); G.computeBoundingSphere(); const uAb = { value: 0 }; this.abre.push(uAb)
-        const m = e.shader(SV, SF.replace('uniform vec3 uAC', 'uniform float uTime;uniform vec3 uAC'), { uAC, uTx: { value: rotulo() }, uAb, uLg: { value: lg } }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.userData.eterno = true; own(G, m)
-        const q = new THREE.Mesh(G, m); q.renderOrder = 6; q.matrixAutoUpdate = false; grupo.add(q); q.updateMatrixWorld() }
+      { const J = a.a.junta ?? 78, sd = a.a.l0, d0 = J * .3, lg = J * .62, P: number[] = [], U: number[] = [], K: number[] = [], C: number[] = [], I: number[] = []; let o = 0, ce = [0, 0, 0]
+        const v = (x: number, y: number, z: number, u: number, w: number, ...k: number[]) => { P.push(x, y, z); U.push(u, w); C.push(...ce); for (let i = 0; i < 4; i++) K.push(k[i] ?? 0); return o++ }, tira = (n: number, f: (k: number) => void) => { for (let k = 0; k <= n; k++) { const b = o; f(k); if (k < n) I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2) } }
+        const borde = (s: number) => { const i = tr.idx(s); return sd < 0 ? tr.limL(i) : tr.limR(i) }, pt = (s: number, la: number, h: number, u: number, w: number, ...k: number[]) => { const p = tr.point(s, la, h); v(p.x, p.y, p.z, u, w, ...k) }
+        // columna de luz y aros, centrados en la cinta justo cuando se despega de la pista
+        const c0 = a.la * .93, fr = a.at(c0, Track.frame()), alto = 150; { const b = o; for (const y of [0, 1]) for (const x of [-1, 1]) v(fr.px + fr.ux * y * alto, fr.py + fr.uy * y * alto, fr.pz + fr.uz * y * alto, x, y, 3, fr.ux, fr.uy, fr.uz); I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2) }
+        for (let q = 0; q < 4; q++) { const q0 = a.at(c0 + 6 + q * 17, Track.frame()), R1 = 7.4 - q * .35, R0 = R1 - 1.05; tira(40, k => { const an = k / 40 * 6.28319, c = Math.cos(an), s = Math.sin(an); for (const [r, w] of [[R0, 0], [R1, 1]]) v(q0.px + q0.rx * c * r + q0.ux * (s * r + 3), q0.py + q0.ry * c * r + q0.uy * (s * r + 3), q0.pz + q0.rz * c * r + q0.uz * (s * r + 3), k / 40, w, 4, q % 2) }) }
+        // cartel de cara a quien llega, colgado sobre el borde de la pista
+        { const s = a.s0 + d0 + 4, W = 22, H = W / 4, x0 = sd * (borde(s) + .5), b = o, q = tr.point(s, x0, 5.4); ce = [q.x, q.y, q.z]; for (const [x, y] of [[-.5, 0], [.5, 0], [-.5, 1], [.5, 1]]) pt(s, x0 + x * W, 5.6 + y * H, x + .5, y, 1, sd > 0 ? 1 : 0); I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2) }
+        tira(28, k => { const s = a.s0 + d0 + lg * k / 28, la = sd * (borde(s) + .2); pt(s, la, 1.25, k / 28, 0, 0, lg); pt(s, la, 3.6, k / 28, 1, 0, lg) })
+        // flechas en el suelo: del centro de la pista al muro
+        { const L0 = 165, s0 = a.s0 + d0 + 14 - L0; const n = 82, mal = (s: number) => !tr.solid[tr.idx(s)]; for (let k = 0; k < n; k++) { const A = s0 + L0 * k / n, B = s0 + L0 * (k + 1) / n; if (mal(A) || mal(B)) continue; const b = o; for (const [s, u] of [[A, k / n], [B, (k + 1) / n]]) { const c = sd * (borde(s) - 3.4) * sm(Math.min(1, u * 1.25)); for (const x of [-1, 1]) { const la = c + x * 2.1; pt(s, la, .05 + tr.surfH(s, la), L0 * u, x, 2) } } I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2) } }
+        const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); G.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(U), 2)); G.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(K), 4)); G.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(C), 3)); G.setIndex(I); G.computeBoundingSphere(); const uAb = { value: 0 }; this.abre.push(uAb)
+        const m = e.shader(SV, SF, { uAC, uTx: { value: rotulo() }, uAb }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.userData.eterno = true; own(G, m)
+        const q = new THREE.Mesh(G, m); q.name = 'atajo:senal' + a.i; q.renderOrder = 6; q.matrixAutoUpdate = false; grupo.add(q); q.updateMatrixWorld() }
     }
   }
   /** apaga el letrero mientras el muro está abierto */

@@ -45,6 +45,10 @@ El espacio se parte en celdas de Voronoi con la misma función en JS y en GLSL. 
 Rompen: cometa, plasma, disco (agrieta el muro en cada rebote), singularidad, la estela del modo cometa, el pulso y los choques fuertes. Se rehace en 10–20 s. `k.firmeT`: recién reaparecido, los agujeros te sostienen. `RuinaVista.ensayo()` compila y reserva todo en la pantalla de carga para que el primer golpe no dé tirón.
 
 ### Atajos (`shared/atajo.ts`, `client/render/atajos.ts`)
+Señales: columna de luz, letrero que crece con la distancia y se dibuja con la profundidad acortada (nada lo tapa), aros en la boca, flechas en la calzada desde 165 m antes y aviso en el HUD desde 210 m (`HudState.atajo`, con signo según el lado). Entrar perdona: lanzado y a menos de `IMAN` metros del muro, sin girar hacia fuera, el atajo tira del kart; volando a más de 1,7 m se pasa por encima del muro.
+
+Si cambia un trazado, sube `TRAZADO` (`shared/types.ts`): los récords y fantasmas anteriores dejan de contar porque ya no son la misma pista. En la base de datos no se borra nada, van con otra clave.
+
 Un `Atajo` es un `Track` abierto que sale en Y de la pista y vuelve a fundirse con ella. En las dos juntas va pegado y en el mismo plano; lo único que lo separa es el muro de siempre, que hay que reventar (turbo, modo cometa o > `ROMPE` m/s). `k.rama` dice por dónde se va (-1 = pista) y `k.rs` la posición en el atajo; `k.s` sigue siendo la de la pista, para puestos y vueltas. `k.lat` y `k.h` se miden en la vía actual: **quien compare dos cosas por `lat` tiene que comprobar antes que van por la misma rama** (`Track.via`, `Track.comun`). Karts y objetos mandan su rama por red.
 `despeja()` aparta al cargar el decorado que estorba y hunde el terreno.
 

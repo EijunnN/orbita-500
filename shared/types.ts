@@ -25,6 +25,8 @@ export const KARTS: KartInfo[] = [
   { id: 'manta', name: 'Manta', title: 'Una cuña con alas', mod: { speed: 0, accel: 0, handling: 1, weight: -1 } },
 ]
 export interface TrackInfo { id: string; name: string; place: string; laps: number; color: string }
+/** versión de los trazados: al cambiarlos sube, y los tiempos y fantasmas de los anteriores dejan de contar (no se borran) */
+export const TRAZADO = 2
 export const TRACKS: TrackInfo[] = [
   { id: 'saturno', name: 'Superóvalo Saturno', place: 'Colonia 7, anillo interior', laps: 3, color: '#12A7A0' },
   { id: 'glacial', name: 'Cometa Glacial', place: 'Cometa 41P, cara oculta', laps: 3, color: '#2B4BD8' },
@@ -63,6 +65,8 @@ export interface HudState { track: number;
   driftLevel: number; driftCharge: number  // nivel 0..3 ya alcanzado, y 0..1 hacia el siguiente
   drafting: number                     // 0..1 rebufo
   wrongWay: boolean
+  atajo: number                        // metros hasta el muro del próximo atajo, con signo (- izquierda, + derecha); 0 = no hay
+  atajoOk: boolean                     // llevas velocidad para romperlo, o ya está abierto
   countdown: number                    // 3,2,1 · 0 = GO recién dado · -1 = nada
   startRev: number                     // 0..1 aguja de la salida; ventana buena 0.62..0.82
   incoming: number                     // 0..1 proximidad de un cometa que te persigue

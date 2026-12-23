@@ -20,10 +20,11 @@ export function drive(k: Kart, b: Brain, main: Track, inp: Input, others: Kart[]
   for (const o of others) { if (o === k || o.rama !== k.rama) continue; const d = tr.delta(ks, ra ? o.rs : o.s); if (d > 0.5 && d < 9 && Math.abs(o.lat - k.lat) < 2.1 && o.speed < k.speed + 1.5) lane += (k.lat >= o.lat ? 1 : -1) * 2.8 }
   const hw = tr.W[i] * 0.5 - 1.5; lane = clamp(lane, -hw, hw)
   // atajos: a veces va a por el muro; si llega con turbo (o ya está abierto) entra, si no sigue por la pista
+  let apunta = false
   if (!ra) for (const a of main.atajos) {
     const d = main.delta(ks, a.s0), J = a.a.junta ?? 78; if (d > 130 || d < -J) { if (b.at === a.i) b.at = -1; continue }
     if (b.at !== a.i) { b.at = a.i; const q = Math.sin(b.phase * 71.3 + t * 3.7 + a.i * 9) * 4375.85; b.va = q - Math.floor(q) < 0.12 + 0.42 * b.skill }
-    if (b.va && d < 60) { const sd = a.a.l0, e = k.boostT > 0.05 || k.cometT > 0 || k.speed > ROMPE - 1; if (d > -J * 0.3 + 14 ? d < 40 : e) { const u = main.idx(s); lane = sd * ((sd < 0 ? main.limL(u) : main.limR(u)) + (d > -J * 0.3 + 14 ? -2 : 3.5)) } }
+    if (b.va && d < 100) { const sd = a.a.l0, e = k.boostT > 0.05 || k.cometT > 0 || k.speed > ROMPE - 1; if (d > -J * 0.3 + 14 ? d < 40 + 50 * b.skill : e || !k.ground) { const u = main.idx(s); lane = sd * ((sd < 0 ? main.limL(u) : main.limR(u)) + (d > -J * 0.3 + 14 ? -2 : 3.5)); apunta = d < 30 } }
   }
   // agujeros: busca el carril entero más cercano; si no lo hay, salta
   let salta = false
@@ -49,6 +50,7 @@ export function drive(k: Kart, b: Brain, main: Track, inp: Input, others: Kart[]
     else if (b.driftOn && k.driftHeld) { if (k.air === 0 && k.hopBuf <= 0) b.driftOn = false }
     if (b.driftOn && !k.drift) inp.steer = -Math.sign(kk) * Math.max(0.5, Math.abs(inp.steer))
   }
+  if (apunta && (b.driftOn || k.drift)) { b.driftOn = false; inp.steer = clamp(a * 3.1, -1, 1) }     // al muro se va recto, no de lado
   inp.drift = b.driftOn
   if (salta && k.ground && !k.drift && !k.driftHeld) { inp.drift = true; inp.steer *= 0.3 }
   // en el aire: mantiene el giro mientras hay altura, cambia de dirección cada vuelta más o menos y suelta con tiempo de caer derecho

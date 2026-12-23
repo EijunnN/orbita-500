@@ -394,8 +394,8 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .hud{position:absolute;inset:0;contain:strict;font-weight:800;transition:opacity .2s}
 .hud.off{opacity:.004}/* no 0: así se rasteriza durante la carga y no al aparecer */
 .hud.pre{opacity:.004!important;transition:none}
-.hud.pre .st,.hud.pre .it-r,.hud.pre .it-i span{visibility:visible}.hud.pre .st{transform:none;transition:none}.hud.pre .ww{display:flex}
-.hud.pre .df,.hud.pre .dr,.hud.pre .cm,.hud.pre .fd-i{opacity:1;transition:none}.hud.pre .ev>[hidden]{display:block!important;animation:none}
+.hud.pre .st,.hud.pre .it-r,.hud.pre .it-i span{visibility:visible}.hud.pre .st{transform:none;transition:none}.hud.pre .ww{display:flex}.hud.pre .aj{display:grid}
+.hud.pre .df,.hud.pre .dr,.hud.pre .cm,.hud.pre .fd-i{opacity:1;transition:none}.hud.pre .ev>[hidden]{display:block!important;animation:none}.hud.pre :is(.sp-c,.sp-h){transform:rotate(37deg)!important}.hud.pre .sp-x{opacity:1!important}.hud.pre .ev>.ec{animation:ec .4s linear infinite!important}
 .hud b,.hud u,.hud i{font-style:normal;text-decoration:none}
 /* Nicks sobre los karts: los bots, discretos; las personas, en claro y con pico */
 .nps{position:absolute;inset:0;contain:strict}
@@ -445,7 +445,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .mp{position:absolute;right:calc(var(--sr) + .05rem);top:calc(var(--st) + 2.2rem);width:2.4rem;height:2.4rem;transform-origin:100% 0}
 .mp::before{content:"";position:absolute;inset:-.02rem -.05rem -.08rem;background:var(--ink);opacity:.5;transform:var(--k)}
 .mp svg{position:relative}.mp path{fill:none;stroke-linejoin:round;vector-effect:none}
-.m0{stroke:var(--ink);stroke-width:9.500}.m1{stroke:var(--cream);stroke-width:4.200}.m2{stroke:var(--mango);stroke-width:3;stroke-dasharray:5 3.500}
+.m0{stroke:var(--ink);stroke-width:9.500}.m1{stroke:var(--cream);stroke-width:4.200}.m2{stroke:var(--mango);stroke-width:4.200;stroke-dasharray:6 3}.m2.on{animation:m2p .5s steps(1) infinite}@keyframes m2p{50%{stroke:#fff}}
 .mp-k{position:absolute;inset:0;will-change:transform;contain:layout style size}
 .mp-k i{position:absolute;left:-.1rem;top:-.1rem;width:.2rem;height:.2rem;border-radius:50%;box-shadow:0 0 0 .045rem var(--ink)}
 .mp-k i.me{left:-.15rem;top:-.15rem;width:.3rem;height:.3rem;z-index:2;box-shadow:0 0 0 .05rem var(--cream),0 0 0 .1rem var(--ink)}
@@ -483,6 +483,12 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .cm.l1 .cm-b{animation:bl .62s steps(1) infinite}.cm.l2 .cm-b{animation:bl .34s steps(1) infinite}.cm.l3 .cm-b{animation:bl .16s steps(1) infinite}
 @keyframes bl{0%{opacity:1}50%{opacity:0}}
 /* Dirección contraria */
+.aj{isolation:isolate;position:absolute;right:calc(var(--sr) + .7rem);top:49%;height:1.5rem;scale:.72;transform-origin:100% 0;display:none;grid-template-columns:auto auto auto;align-items:center;column-gap:.22rem;padding:.1rem .45rem 0;color:var(--ink);font:900 .82rem/1 "Anybody";font-stretch:125%;white-space:nowrap}
+.aj.on{display:grid;animation:pop2w .3s var(--spring)}.aj.iz{right:auto;left:calc(var(--sl) + .7rem);transform-origin:0 0}
+.is-touch .aj{top:calc(var(--st) + 1.7rem);right:calc(var(--sr) + 3.5rem);scale:.6}.is-touch .aj.iz{right:auto;left:calc(var(--sl) + 3.6rem)}.aj>*{position:relative}
+.aj-p{position:absolute!important;z-index:-1;inset:0;background:var(--mango);transform:var(--k);box-shadow:0 0 0 .08rem var(--ink)}.aj.ok .aj-p{animation:ajp .32s steps(1) infinite}@keyframes ajp{50%{background:var(--cream)}}
+.aj i{order:3;display:flex;gap:.04rem;height:.62rem}.aj.iz i{order:-1;transform:scaleX(-1)}.aj .aj-p{order:-2}.aj svg{height:100%;width:auto;fill:var(--ink);animation:ajf .6s linear infinite}.aj svg:nth-child(2){animation-delay:.12s}.aj svg:nth-child(3){animation-delay:.24s}@keyframes ajf{0%,60%{opacity:1}30%{opacity:.25}}
+.aj span{font-size:.5rem;font-stretch:100%;min-width:1.7rem;text-align:right}.aj u{text-decoration:none}.aj em{position:absolute;left:0;right:0;top:calc(100% + .12rem);text-align:center;font-size:.36rem;font-style:normal;color:var(--cream);text-shadow:0 0 .12rem var(--ink),0 .04rem 0 var(--ink)}.aj-b,.aj.ok .aj-a{display:none}.aj.ok .aj-b{display:block}
 .ww{position:absolute;left:50%;top:30%;height:1.3rem;translate:-50% 0;display:none;align-items:center;gap:.3rem;padding:0 .5rem;font:900 .62rem/1 "Anybody";font-stretch:125%;white-space:nowrap}
 .ww.on{display:flex;animation:pop2w .3s var(--spring)}@keyframes pop2w{from{scale:.5}}
 .ww-p{position:absolute;inset:0;background:var(--red);transform:var(--k);box-shadow:0 0 0 .07rem var(--ink);animation:wb .7s steps(1) infinite}@keyframes wb{50%{background:var(--ink)}}
@@ -636,6 +642,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 }
 /* Vertical */
 @media (orientation:portrait){
+.is-touch .aj{top:26.5%;right:calc(var(--sr) + .25rem);scale:.56}.is-touch .aj.iz{left:calc(var(--sl) + .25rem)}
 .title-l{left:auto;right:2%;top:10%;width:214%}.press{bottom:14%;font-size:.42rem!important}
 .boot-l{left:auto;right:2%;width:166%}.boot::before{left:44%}
 .mode-l{width:4.6rem}.mode .ribs{top:auto;bottom:calc(var(--sb) + 1.5rem)}.mode .rib{font-size:.5rem!important}.mode .rib.sm{font-size:.38rem!important;height:.9rem;line-height:.9rem!important}
@@ -678,7 +685,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .in,.sw,.pd,.gs.new,.title-l,.title .logo-word,.press,.slab,.toast,.pane{animation:fade .16s linear backwards!important;animation-delay:0s!important}
 @keyframes fade{from{opacity:0}}
 .wipe{inset:0;transform:none}.wipe i{transform:none!important;opacity:0;background:var(--ink)!important;transition:opacity 80ms linear!important;transition-delay:0s!important}.wipe[data-p=in] i{opacity:1}
-.press-t,.rib.is-f::after,.cur i,.t2,.ww-p{animation:none!important}.t1{animation:none!important}
+.press-t,.rib.is-f::after,.cur i,.t2,.ww-p,.aj-p,.aj svg,.m2.on{animation:none!important}.t1{animation:none!important}
 .cur,.rib-s,.rib-t,.tr,.bar u,.tg i{transition-duration:.01s!important}
 .eb,.ek,.ec,.el,.fd-i.run,.ef-c,.ef-p,.ef-t,.ef-n{animation-name:keep2!important}.ef-c,.ef-p,.ef-n{animation:none!important}
 .cm .cm-b{animation:none!important;opacity:1}

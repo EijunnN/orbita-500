@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { cleanLoad, cleanName, Room } from '../shared/room'
 import type { CMsg } from '../shared/proto'
-import { TRACKS } from '../shared/types'
+import { TRACKS, TRAZADO } from '../shared/types'
 import type { ServerWebSocket } from 'bun'
 
 const PORT = +(process.env.PORT ?? 3000), TRUST = process.env.TRUST_PROXY === '1', DEV = process.env.NODE_ENV === 'development'
@@ -29,6 +29,8 @@ function file(r: Request, path: string): Response | null {
 // ---------- récords ----------
 mkdirSync(DATA, { recursive: true }); const db = new Database(join(DATA, 'orbita.sqlite'), { create: true }); db.run('PRAGMA journal_mode=WAL'); db.run('PRAGMA busy_timeout=2000')
 db.run('CREATE TABLE IF NOT EXISTS tiempos (id INTEGER PRIMARY KEY, pista INTEGER NOT NULL, nombre TEXT NOT NULL, ms INTEGER NOT NULL, piloto INTEGER NOT NULL, creado INTEGER NOT NULL, UNIQUE(pista, nombre))'); db.run('CREATE INDEX IF NOT EXISTS t_pista ON tiempos(pista, ms)')
+// la clave de pista lleva la versión del trazado: 0-9 los primeros circuitos, 20-29 los de TRAZADO 2…
+const clave = (t: number) => t + (TRAZADO > 1 ? TRAZADO * 10 : 0)
 const qTop = db.query('SELECT nombre AS name, ms, piloto AS char FROM tiempos WHERE pista = ? ORDER BY ms LIMIT 10')
 const qPut = db.query('INSERT INTO tiempos (pista, nombre, ms, piloto, creado) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(pista, nombre) DO UPDATE SET ms = excluded.ms, piloto = excluded.piloto, creado = excluded.creado WHERE excluded.ms < tiempos.ms')
 const buckets = new Map<string, { n: number; t: number }>()
@@ -40,7 +42,7 @@ interface WD { room: Room; slot: number; ip: string; tok: number; t: number; m: 
 type WS = ServerWebSocket<WD>
 const rooms = new Map<string, Room>(), perIp = new Map<string, number>(), MAX_ROOMS = 150, ABC = 'BCDFGHJKLMNPQRSTVWXZ23456789'
 const newCode = () => { for (; ;) { const b = crypto.getRandomValues(new Uint8Array(4)); let c = ''; for (const x of b) c += ABC[x % ABC.length]; if (!rooms.has(c)) return c } }
-function mkRoom(isPublic: boolean) { if (rooms.size >= MAX_ROOMS) return null; const code = newCode(), r = new Room({ code, isPublic, track: Math.floor(Math.random() * 4), laps: 3, mode: 'online', difficulty: 1, bots: true, seed: (Math.random() * 1e9) | 0 }); r.onEmpty = () => rooms.delete(code); rooms.set(code, r); return r }
+function mkRoom(isPublic: boolean) { if (rooms.size >= MAX_ROOMS) return null; const code = newCode(), r = new Room({ code, isPublic, track: Math.floor(Math.random() * TRACKS.length), laps: 3, mode: 'online', difficulty: 1, bots: true, seed: (Math.random() * 1e9) | 0 }); r.onEmpty = () => rooms.delete(code); rooms.set(code, r); return r }
 const bye = (ws: WS, why: string) => ws.close(4000, why)
 
 const server = Bun.serve<WD, never>({
@@ -53,12 +55,12 @@ const server = Bun.serve<WD, never>({
       const l = (u.searchParams.get('l') ?? '').split('.').map(Number), data: WD = { room: null as any, slot: -1, ip, tok: 60, t: performance.now(), m: u.searchParams.get('m') ?? 'quick', code: (u.searchParams.get('c') ?? '').toUpperCase().slice(0, 6), name: cleanName(u.searchParams.get('n')), load: cleanLoad({ char: l[0], kart: l[1], paint: l[2] }) }
       return sv.upgrade(r, { data }) ? undefined as any : new Response('ws', { status: 400 })
     }
-    if (p === '/api/top') { const t = +(u.searchParams.get('t') ?? 0) | 0; return Response.json(t >= 0 && t < TRACKS.length ? qTop.all(t) : [], { headers: { 'cache-control': 'no-store' } }) }
+    if (p === '/api/top') { const t = +(u.searchParams.get('t') ?? 0) | 0; return Response.json(t >= 0 && t < TRACKS.length ? qTop.all(clave(t)) : [], { headers: { 'cache-control': 'no-store' } }) }
     if (p === '/api/time' && r.method === 'POST') {
       if (!allow('t' + ip, 12, 60000)) return new Response('despacio', { status: 429 })
       let b: any; try { b = await r.json() } catch { return new Response('json', { status: 400 }) }
-      const t = b?.t | 0, ms = Math.round(+b?.ms), c = b?.c | 0; if (t < 0 || t > 3 || !(ms > 75000 && ms < 900000) || c < 0 || c > 7) return new Response('datos', { status: 400 })
-      qPut.run(t, cleanName(b.n), ms, c, Date.now()); return Response.json({ ok: true })
+      const t = b?.t | 0, ms = Math.round(+b?.ms), c = b?.c | 0; if (t < 0 || t >= TRACKS.length || b?.v !== TRAZADO || !(ms > 75000 && ms < 900000) || c < 0 || c > 7) return new Response('datos', { status: 400 })
+      qPut.run(clave(t), cleanName(b.n), ms, c, Date.now()); return Response.json({ ok: true })
     }
     if (p === '/health') return Response.json({ ok: true, salas: rooms.size, pilotos: [...rooms.values()].reduce((a, q) => a + q.humans, 0), carga: +load.toFixed(4) })
     if (r.method !== 'GET' && r.method !== 'HEAD') return new Response('método', { status: 405 })

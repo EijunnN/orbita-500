@@ -45,6 +45,7 @@ export function createHud(host: GameHost): Hud {
     <div class="df"><span class="df-l">Rebufo</span><i><u></u></i></div><div class="lo"><div class="dr"><i class="d1"><u></u></i><i class="d2"><u></u></i><i class="d3"><u></u></i></div></div>
     <div class="cm"><div class="cm-b"></div><div class="cm-i">${itemIcon(ITEM.COMETA)}</div></div>
     <div class="ww"><div class="ww-p"></div>${icon('uturn')}<span>Dirección contraria</span></div>
+    <div class="aj"><div class="aj-p"></div><i>${'<svg viewBox="0 0 10 16"><path d="M0 0h4l6 8-6 8H0l6-8z"/></svg>'.repeat(3)}</i><b>Atajo</b><span><u>120</u> m</span><em class="aj-a">Coge turbo</em><em class="aj-b">¡Embístelo!</em></div>
     <div class="st"><div class="st-t"><div class="st-l"><i><u></u></i><i><u></u></i><i><u></u></i></div></div><div class="st-r"><span class="st-z">Turbo</span><div class="st-n"><i></i></div></div></div>
     <div class="fd"><div class="fd-i"></div><div class="fd-i"></div></div>
     <div class="ev"></div>
@@ -132,14 +133,14 @@ export function createHud(host: GameHost): Hud {
   const dr = $(el, '.dr'), dU = $$(dr, 'u').map(u => u.style), dI = $$(dr, 'i')
   const df = S('.df'), dfU = S('.df u')
   const cm = $(el, '.cm'), cmS = cm.style, cmI = S('.cm-i')
-  const ww = $(el, '.ww'), st = $(el, '.st'), stL = $$(el, '.st-l i'), stN = S('.st-n')
+  const aj = $(el, '.aj'), ajN = T('.aj u'), ww = $(el, '.ww'), st = $(el, '.st'), stL = $$(el, '.st-l i'), stN = S('.st-n')
   const fps = $(el, '.fps'), fpsT = fps.firstChild as Text
   const mk = $(el, '.mp-k'), m0 = $(el, '.m0'), m1 = $(el, '.m1'), m2 = $(el, '.m2')
 
   arcs($(el, '.sp-s'), $(el, '.sp-o'))
 
   let L: Record<string, number>
-  const fresh = () => ({ lap: -1, laps: -1, m: -1, s: -1, d: -1, place: -1, total: -1, item: -1, count: -1, roll: 0, rollI: -1, kmh: -1, arc: -1, boost: -1, nuts: -1, dl: -1, dc: -1, dOn: 0, draft: -1, inc: -1, incL: -1, ww: 0, cd: -9, rev: -1, fps: -1, tick: 0, frame: 0, vis: 1 })
+  const fresh = () => ({ lap: -1, laps: -1, m: -1, s: -1, d: -1, place: -1, total: -1, item: -1, count: -1, roll: 0, rollI: -1, kmh: -1, arc: -1, boost: -1, nuts: -1, dl: -1, dc: -1, dOn: 0, draft: -1, inc: -1, incL: -1, ww: 0, aj: 0, ajM: -1, cd: -9, rev: -1, fps: -1, tick: 0, frame: 0, vis: 1 })
   L = fresh()
 
   // ---------- Minimapa ----------
@@ -236,6 +237,11 @@ export function createHud(host: GameHost): Hud {
     const wr = s.wrongWay ? 1 : 0
     if (wr !== l.ww) { l.ww = wr; ww.classList.toggle('on', wr === 1) }
 
+    // Atajo a la vista: lado, metros (de cinco en cinco) y si ya llevas velocidad para romper el muro
+    const aw = s.atajo === 0 ? 0 : (s.atajo < 0 ? 1 : 2) + (s.atajoOk ? 2 : 0)
+    if (aw !== l.aj) { if (!l.aj) host.sfx('whoosh'); l.aj = aw; aj.className = AJC[aw]; m2.classList.toggle('on', aw > 0) }
+    if (aw) { const m = Math.min(995, Math.ceil(Math.abs(s.atajo) / 5) * 5); if (m !== l.ajM) { l.ajM = m; ajN.nodeValue = NUM[m] } }
+
     // Salida
     if (s.countdown !== l.cd) {
       const c = s.countdown, was = l.cd; l.cd = c
@@ -250,6 +256,7 @@ export function createHud(host: GameHost): Hud {
     if (host.settings.showFps) { if ((l.frame & 31) === 0) { const f = s.fps > 999 ? 999 : Math.round(s.fps); if (f !== l.fps) { l.fps = f; fps.classList.add('on'); fpsT.nodeValue = NUM[f] } } }
     else if (l.fps !== -1) { l.fps = -1; fps.classList.remove('on') }
   }
+  const AJC = ['aj', 'aj on iz', 'aj on', 'aj on iz ok', 'aj on ok']
   const CMC = ['cm', 'cm l1', 'cm l2', 'cm l3']
   const popK = [{ transform: 'scale(.4) rotate(-14deg)' }, { transform: 'none' }]
   const cellK = [{ transform: 'scale(1.7)' }, { transform: 'none' }]
@@ -286,17 +293,20 @@ export function createHud(host: GameHost): Hud {
     setTrack(o, c) { const d = outlinePath(o); m2.setAttribute('d', (c ?? []).map(q => outlinePath(q, true)).join('')); m0.setAttribute('d', d); m1.setAttribute('d', d) },
     reset() {
       // todo el HUD se pinta una vez, invisible, mientras aún tapa la carga: si no, el primer cartel cuesta un tirón
-      if (!evCount.textContent) { for (const e of [evBand, evTrick, evCount, evLap]) e.querySelector('b.ev-t,b.eb-t')!.textContent = e === evCount ? '3' : '¡Mortal!'; for (const f of feed) f.innerHTML = `<span class="fd-p"></span>${icon('nut')}Adelantas a Rexa` }
-      el.classList.add('pre'); clearTimeout(preT); preT = window.setTimeout(() => el.classList.remove('pre'), 700)
+      if (!evCount.textContent) { for (const e of [evBand, evTrick, evCount, evLap]) e.querySelector('b.ev-t,b.eb-t')!.textContent = e === evCount ? 'Ya' : '¡Mortal!'; for (const f of feed) f.innerHTML = `<span class="fd-p"></span>${icon('nut')}Adelantas a Rexa` }
+      evCount.className = 'ec'; el.classList.add('pre'); cancelAnimationFrame(preT)
+      // dura 700 ms y al menos 14 fotogramas pintados: cargando se atascan, y contar solo tiempo lo quitaba sin haberlo dibujado
+      const t0 = performance.now(), lat = $(el, '.sp').animate([{ scale: 1.12 }, { scale: 1.01 }], { duration: 300, iterations: Infinity }); let n = 0
+      const sig = () => { if (++n < 14 || performance.now() - t0 < 700) preT = requestAnimationFrame(sig); else { el.classList.remove('pre'); lat.cancel() } }; preT = requestAnimationFrame(sig)      // (el latido del velocímetro estrena capa propia en la gráfica: 40 ms que aquí no se notan)
       meas = true; for (const g of tags) { g.a = 0; g.o = 0; g.st.opacity = '0' }
-      L = fresh(); for (const r of rows) { r.pos = -1; r.gapV = -9 } for (const e of $$(evBox, ':scope > div')) e.hidden = true; for (const f of feed) f.className = 'fd-i'; dr.classList.remove('on'); ww.classList.remove('on'); itEl.classList.remove('has', 'roll'); for (const x of itSp) x.className = ''; df.opacity = '0'; cmS.opacity = '0' },
+      L = fresh(); for (const r of rows) { r.pos = -1; r.gapV = -9 } for (const e of $$(evBox, ':scope > div')) e.hidden = true; for (const f of feed) f.className = 'fd-i'; dr.classList.remove('on'); ww.classList.remove('on'); aj.className = 'aj'; m2.classList.remove('on'); itEl.classList.remove('has', 'roll'); for (const x of itSp) x.className = ''; df.opacity = '0'; cmS.opacity = '0' },
     event(e) {
       switch (e.t) {
         case 'finalLap': show(evBand, 'Última vuelta'); break
         case 'lap': evLap.classList.toggle('best', e.best); $(evLap, '.el-n').textContent = fmt(e.ms); show(evLap, e.best ? 'Vuelta rápida' : `Vuelta ${e.lap}`); break
         case 'finish': $(evFin, '.ef-n').textContent = `${e.place}º`; show(evFin); break
         case 'trick': { const i = /^¡(Doble|Triple|Cuádruple|Quíntuple|x\d+) /.exec(e.name), w = i ? e.name.slice(i[0].length) : e.name; evTrick.className = `ek ${TRK[e.level] ?? 'k1'}${w.length > 9 ? ' lg' : ''}`; $(evTrick, '.ek-m').textContent = i ? '¡' + i[1] : ''; show(evTrick, w); break }
-        case 'boost': { const b = BST[e.kind]; if (b) { evTrick.className = `ek ${e.kind === 'start' ? 'k0' : 'k3 nk'} lg`; $(evTrick, '.ek-m').textContent = ''; show(evTrick, b) } const x = $(el, '.sp'); if (!calm.matches) x.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], SPRING); break }
+        case 'boost': { const b = BST[e.kind]; if (b) { evTrick.className = `ek ${e.kind === 'start' ? 'k0' : 'k3 nk'} lg`; $(evTrick, '.ek-m').textContent = ''; show(evTrick, b) } const x = $(el, '.sp'); if (!calm.matches) x.animate([{ scale: 1.12 }, { scale: 1 }], SPRING); break }
         case 'hitBy': say(`${itemIcon(e.item)}<span><b>${safe(e.name)}</b> te ha dado</span>`, 'bad'); break
         case 'youHit': say(`${itemIcon(e.item)}<span>Le has dado a <b>${safe(e.name)}</b></span>`, 'good'); break
         case 'overtake': say(`${icon('up')}<span>Adelantas a <b>${safe(e.name)}</b></span>`, 'good'); break

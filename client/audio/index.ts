@@ -74,7 +74,7 @@ export function createAudio(): GameAudio {
       job(0, fetchBuf(MANIFEST.sfx.file, tick(0)).then(b => { sfx = { ...sync(b), map: MANIFEST.sfx.map } })),
       job(1, fetchBuf(MANIFEST.voices.file, tick(1)).then(b => { voc = { ...sync(b), map: MANIFEST.voices.map } })),
       job(2, track('menu', tick(2))),
-      job(3, fetchBuf(MANIFEST.crowd.file).then(b => { crowdBuf = sync(b); ambApply(true) })),
+      job(3, fetchBuf(MANIFEST.crowd.file).then(b => { crowdBuf = sync(b); viento(); ambApply(true) })),
       job(4, startEngines()),
     ]).then(() => {}))
   }
@@ -188,13 +188,18 @@ export function createAudio(): GameAudio {
   // ---------------------------------------------------------------- ambiente
   let aCrowd = 0, aWind = 0, sCrowd = -1, sWind = -1, gCrowd: GainNode | null = null, gWind: GainNode | null = null, fWind: BiquadFilterNode | null = null
   function ambience(crowd: number, wind: number) { aCrowd = clamp01(crowd); aWind = clamp01(wind); ambApply(false) }
+  let windBuf: AudioBuffer | null = null      // el ruido del viento se fabrica al cargar, no en la salida
+  function viento() {
+    const c = ctx!; if (windBuf) return windBuf
+    const n = (c.sampleRate * 3) | 0, b = c.createBuffer(2, n, c.sampleRate), X = (c.sampleRate * 0.2) | 0
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch), t = new Float32Array(n + X); let l = 0; for (let i = 0; i < n + X; i++) { l += 0.12 * (Math.random() * 2 - 1 - l); t[i] = l * 2.2 } for (let i = 0; i < n; i++) { const w = i < X ? i / X : 1; d[i] = t[i]! * Math.sqrt(w) + (i < X ? t[i + n]! * Math.sqrt(1 - w) : 0) } }
+    return windBuf = b
+  }
   function ambApply(force: boolean) {
     const c = ctx; if (!c) return
     if (aCrowd > 0.004 && !gCrowd && crowdBuf) { gCrowd = c.createGain(); gCrowd.gain.value = 0; gCrowd.connect(ambBus); loopSrc(crowdBuf, MANIFEST.crowd.start, MANIFEST.crowd.dur, gCrowd, c.currentTime, 1); sCrowd = -1 }
     if (aWind > 0.004 && !gWind) {
-      const n = (c.sampleRate * 3) | 0, b = c.createBuffer(2, n, c.sampleRate), X = (c.sampleRate * 0.2) | 0
-      for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch), t = new Float32Array(n + X); let l = 0; for (let i = 0; i < n + X; i++) { l += 0.12 * (Math.random() * 2 - 1 - l); t[i] = l * 2.2 } for (let i = 0; i < n; i++) { const w = i < X ? i / X : 1; d[i] = t[i]! * Math.sqrt(w) + (i < X ? t[i + n]! * Math.sqrt(1 - w) : 0) } }
-      gWind = c.createGain(); gWind.gain.value = 0; fWind = c.createBiquadFilter(); fWind.type = 'bandpass'; fWind.Q.value = 0.7; fWind.frequency.value = 400; fWind.connect(gWind); gWind.connect(ambBus); loopSrc({ buf: b, sync: 0 }, 0, 3, fWind, c.currentTime, 1); sWind = -1
+      gWind = c.createGain(); gWind.gain.value = 0; fWind = c.createBiquadFilter(); fWind.type = 'bandpass'; fWind.Q.value = 0.7; fWind.frequency.value = 400; fWind.connect(gWind); gWind.connect(ambBus); loopSrc({ buf: viento(), sync: 0 }, 0, 3, fWind, c.currentTime, 1); sWind = -1
     }
     // solo se programa cuando el cambio se oye (se llama en cada fotograma)
     if (gCrowd && (force || Math.abs(aCrowd - sCrowd) > 0.02 || (aCrowd === 0 && sCrowd > 0))) { sCrowd = aCrowd; glide(gCrowd.gain, aCrowd ** 1.4 * BUS.crowd, 0.12) }

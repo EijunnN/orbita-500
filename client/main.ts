@@ -11,7 +11,7 @@ import { Race, type Ghost } from './game/race'
 import { LocalSession, NetSession, type Session } from './game/session'
 import { getTrack } from '../shared/tracks'
 import { Track } from '../shared/track'
-import { CHARS, type Loadout, type Mode, type ResultRow, type Settings, TRACKS } from '../shared/types'
+import { CHARS, type Loadout, type Mode, type ResultRow, type Settings, TRACKS, TRAZADO } from '../shared/types'
 import type { SMsg } from '../shared/proto'
 
 const Q = new URLSearchParams(location.search), CAP = Q.has('cap')
@@ -19,6 +19,8 @@ const store = { get<T>(k: string, d: T): T { try { const v = localStorage.getIte
 const mobile = matchMedia('(pointer: coarse)').matches
 const settings: Settings = store.get('settings', { quality: 'auto', master: .8, music: .6, sfx: .9, shake: true, blur: true, autoGas: mobile, tilt: false, showFps: false, mirror: false })
 const az = new URLSearchParams(location.search).has('cap') ? 0 : Math.random() * 8 | 0, prof = store.get('profile', { name: '', char: az, kart: az & 3, paint: 0 }), bests = store.get<Record<string, number>>('bests', {}); let ghosts = store.get<Record<string, Ghost & { d: any }>>('ghosts', {})
+// los récords y fantasmas van por versión del trazado; los fantasmas de trazados que ya no existen solo ocupan sitio
+const KT = 'v' + TRAZADO + 't'; for (const k in ghosts) if (!k.startsWith(KT)) delete ghosts[k]
 
 // ---------- calidad ----------
 function detect(): Tier {
@@ -54,7 +56,7 @@ const host: GameHost = {
   resume() { paused = false; if (ses) ses.paused = false; audio.pause(false); ctl.racing = true; ctl.reset(); ui.show('race') },
   restart() { paused = false; audio.pause(false); if (ses instanceof LocalSession) startLocal() }, quitToMenu() { paused = false; audio.pause(false); endRace(); ses?.close(); ses = null; lobbyMode = false; toMenu(true) },
   continueFromResults() { if (ses instanceof NetSession) { ui.show('lobby'); toMenu(false); return } if (mode === 'gp' && ses) { ses.send({ c: 'next' }); return } startLocal() },
-  bestTime: t => bests['t' + t] ?? 0,
+  bestTime: t => bests[KT + t] ?? 0,
   async leaderboard(t) { try { const r = await fetch('/api/top?t=' + t); return r.ok ? await r.json() : [] } catch { return [] } },
   sfx(n) { audio.play(({ move: 'ui_move', ok: 'ui_ok', back: 'ui_back', error: 'ui_error', whoosh: 'ui_whoosh', start: 'ui_start', count: 'count', go: 'go' } as const)[n]) },
   trackOutline: t => outlines[t], trackCuts: t => cuts[t],
@@ -119,14 +121,14 @@ async function beginRace(m: Extract<SMsg, { e: 'load' }>) {
   ui.show('boot'); ui.setLoading(0, TRACKS[m.track].name); audio.music(null, { fade: .4 }); busy++
   try {
     const w = await getWorld(m.track, p => ui.setLoading(p * .55, TRACKS[m.track].name)); if (id !== raceId) return
-    const g = mode === 'trial' ? ghosts['t' + m.track] : null
+    const g = mode === 'trial' ? ghosts[KT + m.track] : null
     const R = new Race({ e, audio, ses: ses!, load: m, settings: () => settings, mode, event: x => ui.event(x), bestLap: 0, rumble: (a, ms) => ctl.rumble(a, ms), ghost: g ? { ...g, d: Float32Array.from(g.d) } : null }); await R.build(w, p => ui.setLoading(.55 + p * .45, 'Calentando motores')); if (id !== raceId) { R.dispose(); return }
     race = R; scene = 'race'; ctl.reset(); ui.show('race'); await new Promise(r => setTimeout(r, CAP ? 0 : 420)); ctl.racing = true; ses?.send({ c: 'loaded' }); audio.music(TRACKS[m.track].id as any, { fade: .8 })
   } catch (x) { console.error(x); ui.toast('No se pudo cargar la pista', 'error'); toMenu(true) } finally { busy-- }
 }
 function results(m: Extract<SMsg, { e: 'results' }>) {
   const R = race; if (!R) return; ctl.racing = false; const T = R.o.load.track, me = m.rows.find(r => r.slot === R.mySlot); let rec = false
-  if (me && !me.dnf && R.finPlace) { const k = 't' + T; if (!bests[k] || me.ms < bests[k]) { rec = true; bests[k] = me.ms; store.set('bests', bests); if (mode === 'trial') { ghosts['t' + T] = { load: R.me.load, ms: me.ms, d: R.rec.map(v => Math.round(v * 100) / 100) as any }; store.set('ghosts', ghosts) } } if (mode === 'trial') fetch('/api/time', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: T, n: host.playerName || 'Piloto', ms: Math.round(me.ms), c: R.me.load.char }) }).catch(() => { }) }
+  if (me && !me.dnf && R.finPlace) { const k = KT + T; if (!bests[k] || me.ms < bests[k]) { rec = true; bests[k] = me.ms; store.set('bests', bests); if (mode === 'trial') { ghosts[KT + T] = { load: R.me.load, ms: me.ms, d: R.rec.map(v => Math.round(v * 100) / 100) as any }; store.set('ghosts', ghosts) } } if (mode === 'trial') fetch('/api/time', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: T, v: TRAZADO, n: host.playerName || 'Piloto', ms: Math.round(me.ms), c: R.me.load.char }) }).catch(() => { }) }
   const rows: ResultRow[] = m.rows.map(r => { const g = R.o.load.grid.find(q => q.slot === r.slot)!; return { slot: r.slot, num: CHARS[r.char].num, name: r.name, color: paintColors(r.char, g.load.paint)[0], char: r.char, ms: r.ms, bestLapMs: r.bestLapMs, points: r.points, total: r.total, isMe: r.slot === R.mySlot, isBot: r.bot, dnf: r.dnf } })
   ui.setResults({ rows, track: T, mode, race: m.race + 1, races: m.races, isRecord: rec, canContinue: mode === 'gp' ? m.race + 1 < m.races : true }); ui.show('results'); audio.music('results', { fade: .6 })
 }

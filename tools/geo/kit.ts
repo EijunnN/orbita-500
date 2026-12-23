@@ -114,7 +114,7 @@ export function puffy(seed: number, o: { h?: number; r?: number; c: [string, str
   w.set(mt(o.trunk ?? '#7A4B38', 0.85, 0, 0, DET.BARK)); const pts: V3[] = []; for (let i = 0; i <= 6; i++) pts.push([Math.sin(i * 0.8 + seed) * 0.16 * i / 3, i / 6 * h * 0.95, Math.cos(i * 0.7 + seed) * 0.14 * i / 3]); w.tube(pts, t => 0.42 * (1 - t * 0.55) + Math.max(0, 0.32 - t * 2.2), 9)
   for (let i = 1; i < 4; i++) w.tube([[0, h * 0.42, 0], add([0, h * 0.55, 0], bl[i].c, 0.28), [bl[i].c[0] * 0.8, bl[i].c[1] - 0.2, bl[i].c[2] * 0.8]], t => 0.17 * (1 - t * 0.5), 6)
   // núcleo oscuro
-  const lod = o.lod ?? 0; l.crease = 3; for (const b of bl) { const hb = Math.max(0, Math.min(1, (b.c[1] - h + r) / (2 * r))); l.set(mt(lod > 1 ? mixc(mixc(c0, c1, 0.45 + hb * 0.5), c2, hb * 0.18) : lod ? mixc(c0, c1, 0.12) : mixc(c0, [0, 0, 0], 0.25), 0.8, 0, 0.3, DET.LEAF)); const e = lod > 1 ? 1.02 : 0.9; l.at(T(...b.c), () => l.sphere(b.r * e, b.r * e * 0.95, b.r * e, [9, 7, 6][lod], [6, 5, 4][lod])) }
+  const lod = o.lod ?? 0; l.crease = 3; for (const b of bl) { const hb = Math.max(0, Math.min(1, (b.c[1] - h + r) / (2 * r))); l.set(mt(lod > 1 ? mixc(mixc(c0, c1, 0.45 + hb * 0.5), c2, hb * 0.18) : lod ? mixc(c0, c1, 0.12) : mixc(c0, [0, 0, 0], 0.25), 0.8, 0, 0.3, DET.LEAF)); const e = lod > 1 ? 1.02 : 0.9; l.at(T(...b.c), () => l.sphere(b.r * e, b.r * e * 0.95, b.r * e, [9, 7, 5][lod], [6, 5, 3][lod])) }
   const N = o.leaves ?? 420, y0 = h - r * 1.1, y1 = h + r * 1.25; let k = 0
   const inside = (p: V3, me: number) => bl.some((b, i) => i !== me && Math.hypot(p[0] - b.c[0], p[1] - b.c[1], p[2] - b.c[2]) < b.r * 0.88)
   leafN.length = 0

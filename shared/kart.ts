@@ -145,11 +145,15 @@ export function stepKart(k: Kart, inp: Input, main: Track, on: Listener, dt = DT
         if (l < (j ? -1.7 : -2.5)) { ra = null; tr = main; k.rama = -1; k.firmeT = Math.max(k.firmeT, 0.5); ns = ms; situa() }
       }
     }
-  } else if (main.atajos.length && hc < 3.2 && hc > -1 && k.fallT <= 0) for (const a of main.atajos) {      // entrada: contra el muro, en la junta
-    let j = 0, rs = a.desde(ns, 0); if (rs < 0) { j = 1; rs = a.desde(ns, 1) } if (rs < 0) continue
-    const sd = a.lado(j), lim = sd < 0 ? main.limL(i) : main.limR(i); if (lat * sd < lim - 0.97) continue
-    const abierto = (hueco(ru, f, sd * (lim + 1.1), 0.95) || hueco(ru, f, sd * (lim + 1.1), 0.5))
-    if (!abierto) { if (j || !(k.boostT > 0 || comet || k.speed > ROMPE)) continue; on(EV.ATAJO, k, a.i * 2); addBoost(k, 1.15, 1.1, BK.PAD, on) }
+  } else if (main.atajos.length && hc < 16 && hc > -1 && k.fallT <= 0) for (const a of main.atajos) {      // entrada: contra el muro, en la junta
+    let j = 0, rs = a.desde(ns, 0); if (rs < 0) { j = 1; rs = a.desde(ns, 1) } if (rs < 0 || j && hc >= 3.2) continue
+    const sd = a.lado(j), lim = sd < 0 ? main.limL(i) : main.limR(i), falta = lim - 0.97 - lat * sd, lanzado = k.boostT > 0 || comet || k.speed > ROMPE, gira = (inp.steer || 0) * sd
+    if (falta > 0) {                                                         // imán: lanzado y pegado al muro, sin volantear hacia fuera (seguir una curva suave no cuenta), el atajo tira del kart
+      if (!j && falta < IMAN && (lanzado ? gira > -0.5 && (k.vx * f.rx + k.vy * f.ry + k.vz * f.rz) * sd > -4 : !k.ground && gira > 0.1) && !k.locked && k.spinT <= 0) { const m = Math.min(falta + 0.01, 7.5 * dt) * sd; k.x += f.rx * m; k.y += f.ry * m; k.z += f.rz * m; lat += m }
+      if (lat * sd < lim - 0.97) continue
+    }
+    const abierto = !j && !k.ground && hc > 1.7 /* volando pasa por encima del muro */ || (hueco(ru, f, sd * (lim + 1.1), 0.95) || hueco(ru, f, sd * (lim + 1.1), 0.5))
+    if (!abierto) { if (j || !lanzado) continue; on(EV.ATAJO, k, a.i * 2); addBoost(k, 1.15, 1.1, BK.PAD, on) }
     ra = a; tr = a; k.rama = a.i; k.fuera = false; k.firmeT = Math.max(k.firmeT, 0.7); k.atajoT = 0.6; ns = a.project(k.x, k.y, k.z, rs); k.drift = 0; k.driftLv = 0; k.driftT = 0; situa(); break
   }
   const solid = tr.solid[i] === 1, surf = tr.surf[i]
@@ -371,6 +375,8 @@ export function stepKart(k: Kart, inp: Input, main: Track, on: Listener, dt = DT
 
 /** velocidad a la que un kart revienta el muro de un atajo sin necesidad de turbo */
 export const ROMPE = 47
+/** a esta distancia del muro (m) el atajo empieza a tirar del kart lanzado */
+const IMAN = 4.4
 const f2: Frame = Track.frame(), hueco = (ru: Ruina | undefined, f: Frame, la: number, h: number) => !!ru && ru.hueco(f.px + f.rx * la + f.ux * h, f.py + f.ry * la + f.uy * h, f.pz + f.rz * la + f.uz * h)
 export function respawn(k: Kart, tr: Track, on: Listener, ru?: Ruina) {
   k.rama = -1
