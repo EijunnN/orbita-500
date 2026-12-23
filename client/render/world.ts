@@ -78,7 +78,7 @@ export class WorldView {
       const base = [[20, 60], [30, 85], [42, 120], [62, 170]][tier], k = Math.min(1.6, Math.max(.3, pr0 / 9)); f.L = max >= 1 ? [base[0] * k, max >= 2 ? base[1] * k : 1e9] : [1e9, 1e9]
       for (let l = 0; l <= max; l++) { const ma = new THREE.InstancedBufferAttribute(new Float32Array(N * 16), 16), ta = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); ma.setUsage(THREE.DynamicDrawUsage); ta.setUsage(THREE.DynamicDrawUsage); const ms = pr.filter(d => lv(d.part) === l).map(d => { const im = wrap(d.geo, mats[d.mat], ma, ta, 0); this.group.add(im); return im }); f.lods.push({ ma, ta, ms }) }
       // sombras: cerca con el nivel medio, lejos (una vez) con el más barato
-      const sl = Math.min(1, max), sa = new THREE.InstancedBufferAttribute(new Float32Array(N * 16), 16), st = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); sa.setUsage(THREE.DynamicDrawUsage)
+      const sl = tier ? Math.min(1, max) : max, sa = new THREE.InstancedBufferAttribute(new Float32Array(N * 16), 16), st = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); sa.setUsage(THREE.DynamicDrawUsage)
       f.sh = { ma: sa, ta: st, ms: pr.filter(d => lv(d.part) === sl).map(d => { const im = wrap(d.geo, mats[d.mat], sa, st, 0); im.updateMatrixWorld(); this.e.addCaster(im, 'i', true, false); return im }) }
       const fa = new THREE.InstancedBufferAttribute(M, 16), ft = new THREE.InstancedBufferAttribute(T, 4); for (const d of pr.filter(d => lv(d.part) === max)) { const im = wrap(d.geo, mats[d.mat], fa, ft, N); im.updateMatrixWorld(); this.e.addCaster(im, 'i', false, true) }
       this.fields.push(f)

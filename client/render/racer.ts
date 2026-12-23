@@ -112,6 +112,7 @@ export class Racer {
     // la malla del volante de Rexa se desplaza: sus manos en reposo están relativas a su volante
     for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(mergeGeo(k.lods[i], c.lods[i]), this.mat); m.visible = i === (o.lod ?? 0); m.userData.dm = this.dm; this.lods.push(m); this.root.add(m); if (o.shadow !== false) e.addCaster(m, 'k') }
     // solo profundidad: con el kart entero translúcido no se ven sus tripas
+    if (e.q.tier < 2) this.lods[0].userData.sg = this.lods[1].geometry // la sombra se conforma con menos triángulos
     this.pm = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: KD, fragmentShader: 'void main(){}', uniforms: this.u, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }); this.pre = new THREE.Mesh(this.lods[0].geometry, this.pm); this.pre.renderOrder = 14; this.pre.visible = false; this.root.add(this.pre)
     e.scene.add(this.root); this.update(1 / 60)
   }

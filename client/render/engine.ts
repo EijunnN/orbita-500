@@ -117,11 +117,12 @@ export class Engine {
   private drawShadow(t: THREE.WebGLRenderTarget, c: THREE.OrthographicCamera, list: THREE.Mesh[]) {
     this.r.setRenderTarget(t); this.r.clear(true, true, false)
     // dibujo directo intercambiando material; las mallas siguen en la escena principal
-    const vis: THREE.Object3D[] = [], mats: THREE.Material[] = []
-    for (const m of list) { if (!m.visible || m.userData.off) continue; let p: THREE.Object3D | null = m.parent, ok = true; while (p) { if (!p.visible) { ok = false; break } p = p.parent } if (!ok) continue; vis.push(m); mats.push(m.material as THREE.Material); m.material = m.userData.dm ?? this.dMat[m.userData.dk as 's'] }
+    const vis: THREE.Object3D[] = [], mats: THREE.Material[] = [], geo: [THREE.Mesh, THREE.BufferGeometry][] = []
+    for (const m of list) { if (!m.visible || m.userData.off) continue; let p: THREE.Object3D | null = m.parent, ok = true; while (p) { if (!p.visible) { ok = false; break } p = p.parent } if (!ok) continue; vis.push(m); mats.push(m.material as THREE.Material); m.material = m.userData.dm ?? this.dMat[m.userData.dk as 's']; if (m.userData.sg) { geo.push([m, m.geometry]); m.geometry = m.userData.sg } }
     const ch = this.shS.children; ch.length = 0; for (const m of vis) ch.push(m)
     this.shS.matrixWorldAutoUpdate = false; this.r.render(this.shS, c); ch.length = 0
     for (let i = 0; i < vis.length; i++) (vis[i] as THREE.Mesh).material = mats[i]
+    for (const [m, g] of geo) m.geometry = g
   }
   /** compila en paralelo todo lo que hay en escena (incluido lo oculto), sombras y posproceso */
   async warm() {
