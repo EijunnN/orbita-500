@@ -492,7 +492,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .fd-p{position:absolute;inset:0;background:var(--ink);transform:var(--k);z-index:-1;box-shadow:-.14rem 0 0 var(--teal)}
 .fd-i.bad .fd-p{box-shadow:-.14rem 0 0 var(--red)}
 .fd-i svg{width:.56rem;height:.56rem;flex:none}.fd-i svg.gl{width:.34rem;color:var(--mango)}
-.fd-i.run{animation:fd 2.1s linear both}.fd-i.old{top:.82rem}
+.fd-i.run{animation:fd 1.7s linear both}.fd-i.old{top:.82rem}
 @keyframes fd{0%{opacity:0;transform:translateX(1.4rem);animation-timing-function:var(--out)}9%{opacity:1;transform:none}88%{opacity:1;transform:none;animation-timing-function:ease-in}100%{opacity:0;transform:translateX(-1rem)}}
 /* Carteles */
 .ev{position:absolute;inset:0;contain:strict;font-family:"Anybody";font-weight:900}

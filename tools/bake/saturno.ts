@@ -53,11 +53,11 @@ const H = (x: number, z: number) => sample(F, Hf, x, z)
 const mask = (x: number, z: number) => { const d = sample(F, F.D, x, z), ins = sample(F, F.In, x, z); const n = fbm(x * 0.017, 4, z * 0.017, 3) * 15; const o = lerp(d - 54 + n, -20 - d * 0.3, ss(0.35, 0.65, ins)); return smax(o, -canyon(x, z), 6) }
 
 // ---------- isla ----------
-const GR = ['#5E9E2E', '#86BF3C', '#B9D24A', '#3F8A3A'].map(hex), ST = ['#C46A48', '#E0966A', '#F0C294', '#B4573F', '#D98058', '#8E4648'].map(hex), SAND = hex('#EBC98A'), DIRT = hex('#B98556'), UN = hex('#5B3A5E')
+const GR = ['#558C38', '#79A244', '#AEB855', '#3E7A3E'].map(hex), ST = ['#C46A48', '#E0966A', '#F0C294', '#B4573F', '#D98058', '#8E4648'].map(hex), SAND = hex('#EBC98A'), DIRT = hex('#B98556'), UN = hex('#5B3A5E')
 const paint = (p: V3, n: V3) => {
   const [x, y, z] = p, h = H(x, z), dep = h - y, d = sample(F, F.D, x, z), l = lakeSd(x, z)
   const v = fbm(x * 0.05, 7, z * 0.05, 3), v2 = pn(x * 0.21, 3, z * 0.21)
-  let g = mixc(GR[0], GR[1], cl(0.5 + v * 1.3)); g = mixc(g, GR[2], cl(v2 * 0.7 + v * 0.5)); g = mixc(g, GR[3], cl(-v * 1.6 - 0.1))
+  let g = mixc(GR[0], GR[1], cl(0.5 + v * 1.3)); g = mixc(g, GR[2], cl(v2 * 0.9 + v * 0.7)); g = mixc(g, GR[2], cl(fbm(x * 0.018, 21, z * 0.018, 3) * 1.5)); g = mixc(g, GR[3], cl(-v * 1.6 - 0.1))
   const sand = ss(5.5, 1.2, l + v2 * 2) ; g = mixc(g, SAND, sand); const dirt = ss(3.2, 0.6, d + v2 * 1.6) * (1 - sand); g = mixc(g, DIRT, dirt * 0.75)
   const u = y / 3.4 + pn(x * 0.02, y * 0.03, z * 0.02) * 1.4 + pn(x * 0.13, y * 0.1, z * 0.13) * 0.16, k = Math.floor(u), hs = (q: number) => { const s = Math.sin(q * 91.7) * 4371.3; return Math.floor((s - Math.floor(s)) * 5) }
   let r = mixc(ST[hs(k)], ST[hs(k + 1)], ss(0.82, 0.98, u - k)); r = mixc(r, ST[5], cl(vor(x * 0.085, y * 0.05, z * 0.085)[2] * 0.35)); r = mixc(r, UN, ss(16, 52, dep) * 0.85)
@@ -151,6 +151,25 @@ tryN(5200, (x, z) => { if (lakeSd(x, z) < 1 || !free(x, z, 1.4)) return; if (!sp
 tryN(3600, (x, z) => { const m = mask(x, z); if (sample(F, F.D, x, z) < 2.4 || m > -2 || !free(x, z, 1.8)) return; if (m < -14 && R() < 0.78) return; if (!space(x, z, 1.2)) return; put('rock' + Math.floor(R() * 3), x, H(x, z) - 0.3, z, R() * 6.28, 0.5 + R() * R() * 2.2, 0.9 + R() * 0.2) })
 tryN(quick ? 20000 : 90000, (x, z) => { const d = sample(F, F.D, x, z); if (d < 0.5 || d > 26 || lakeSd(x, z) < 3 || mask(x, z) > -2) return; if (R() > 1.15 - d / 26) return; if (fbm(x * .07, 3, z * .07, 2) < -0.18) return; const e = 0.8, gx = H(x + e, z) - H(x - e, z), gz = H(x, z + e) - H(x, z - e); if (Math.hypot(gx, gz) > 1.5) return; put(R() < 0.07 ? 'flower' : 'tuft', x, H(x, z) - 0.05, z, R() * 6.28, 0.75 + R() * 0.8, 0.8 + R() * 0.4) })
 
+// ---------- islotes lejanos y dirigible ----------
+log('islotes'); const far: Mesh[] = []
+{ const cx = F.x0 + F.nx * F.c / 2, cz = F.z0 + F.nz * F.c / 2, ex = F.nx * F.c / 2, ez = F.nz * F.c / 2
+  const I: [number, number, number, number][] = [[0.35, 1.32, -8, 34], [1.15, 1.42, 26, 22], [1.9, 1.5, -26, 40], [2.75, 1.36, 14, 27], [3.6, 1.45, -14, 36], [4.4, 1.5, 30, 24], [5.2, 1.34, -20, 32], [5.75, 1.6, 40, 20], [2.3, 1.75, 46, 17]]
+  I.forEach(([a, q, y0, r], n) => { const X = cx + Math.cos(a) * ex * q, Z0 = cz + Math.sin(a) * ez * q, sd = n * 17.3
+    const topH = (x: number, z: number) => fbm(x * 0.05 + sd, 2, z * 0.05, 3) * 5 + 2 * ss(r, 0, Math.hypot(x, z))
+    const f = (x: number, y: number, z: number) => { const d = Math.hypot(x, z), an = Math.atan2(z, x), rim = r * (0.82 + 0.3 * fbm(Math.cos(an) * 1.3 + sd, Math.sin(an) * 1.3, 0, 3)), dep = Math.max(0, topH(x, z) - y), k = rim * Math.max(0, 1 - Math.pow(dep / (r * 1.25), 0.75)) + fbm(x * 0.09, y * 0.12 + sd, z * 0.09, 3) * 5 * ss(0, 6, dep); const ter = Math.abs(((y / 5 + pn(x * .05, y * .05, z * .05)) % 1 + 1) % 1 - 0.5) * 2; return smax(d - k + ter * 1.1 * ss(1, 5, dep), y - topH(x, z), 1.6) * 0.7 }
+    const m = simplify(surfaceNets(f, [-r * 1.3, -r * 1.35, -r * 1.3], [r * 1.3, 9, r * 1.3], r / 15, (p2, nn) => { const dp = topH(p2[0], p2[2]) - p2[1], u = Math.floor(p2[1] / 4 + pn(p2[0] * .08, p2[1] * .05, p2[2] * .08) * 1.2), rk = mixc(mixc(ST[((u % 5) + 5) % 5], ST[((u * 3 % 5) + 5) % 5], .4), UN, ss(8, r, dp) * 0.8), t = ss(0.45, 0.7, nn[1]) * ss(4, 1, dp); return { c: mixc(rk, mixc(GR[0], GR[2], cl(0.5 + pn(p2[0] * .1, sd, p2[2] * .1))), t), ro: 0.8, me: 0, em: 0, det: t > 0.5 ? DET.GRASS : DET.ROCK } }), 0.45, 0.01)
+    for (let i = 0; i < m.pos.length; i += 3) { m.pos[i] += X; m.pos[i + 1] += y0; m.pos[i + 2] += Z0 } far.push(m)
+    for (let i = 0, k = 0; i < 90 && k < r * 0.75; i++) { const b = R() * 6.283, d = Math.sqrt(R()) * r * 0.68, x = Math.cos(b) * d, z = Math.sin(b) * d; if (f(x, topH(x, z) - 1.2, z) > -0.4 || !space(X + x, Z0 + z, 2.3)) continue; k++; put(['treeA', 'treeB', 'treeC', 'bush0', 'treeC'][Math.floor(R() * 5)], X + x, y0 + topH(x, z) - 0.6, Z0 + z, R() * 6.28, 0.8 + R() * 0.7, 0.9 + R() * 0.2) }
+  }) }
+const farM = mergeMesh(far); bakeAO([farM], [farM], { rays: 12, dist: 14 })
+const zep = new G(); { zep.crease = 0.6; const pr: [number, number][] = []; for (let i = 0; i <= 18; i++) { const t = i / 18; pr.push([Math.max(0, 4.4 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.72)), t * 24 - 12]) }
+  const band = (c: string, a: number, b: number) => { zep.set(P(c, 0.35)); zep.at(RX(Math.PI / 2), () => zep.lathe(pr.slice(a, b + 1), 28)) }; band(C.cream, 0, 4); band(C.teal, 4, 5); band(C.mango, 5, 6); band(C.red, 6, 13); band(C.mango, 13, 14); band(C.teal, 14, 15); band(C.cream, 15, 18)
+  for (let i = 0; i < 4; i++) zep.at(mul(RZ(i * Math.PI / 2 + Math.PI / 4), T(0, 2.6, -9.6)), () => { zep.set(P(i % 2 ? C.red : C.mango)); zep.at(RX(-0.25), () => zep.box(0.22, 3.4, 3.2, 0.1)) })
+  zep.set(P(C.ink)); zep.at(T(0, -5.1, 0.6), () => zep.box(1.7, 1.3, 5.2, 0.4)); zep.set(GLOW('#FFE9A8', 0.5)); zep.at(T(0, -4.7, 0.6), () => zep.box(1.76, 0.42, 4.3, 0.1)); for (const x of [-1.6, 1.6]) { zep.set(METAL('#CCC')); zep.at(mul(T(x, -4.4, -2), RX(Math.PI / 2)), () => zep.cyl(0.42, 0.34, 1.7, 12)) }
+  for (const s of [1, -1]) zep.at(mul(RY(s * Math.PI / 2), T(0, -1.05, 3.95)), () => { zep.set(P(C.white, 0.4)); K.text(zep, 'NITROX', 3, 0.5, { width: 8.4, shear: 0.2 }) }) }
+const zepM = zep.mesh(); bakeAO([zepM], [zepM], { rays: 16, dist: 3 })
+
 // protos
 const protos: Part[] = [], pushP = (n: string, m: Mesh, mat: string) => protos.push({ name: 'proto:' + n, mesh: m, mat, unit: true })
 const leafFix = (l: G) => { const m = l.mesh(); return m }
@@ -166,7 +185,7 @@ for (const [n, c, h, r, s] of [['treeA', CA, 6.4, 2.8, 4], ['treeB', CB, 7.2, 2.
 for (let i = 0; i < 2; i++) { const b = { c: i ? CB : CA, h: 0.75, r: 0.72, blobs: 4 }; tree('bush' + i, [K.puffy(20 + i, { ...b, leaves: 90 }), .5], [K.puffy(20 + i, { ...b, leaves: 50, lod: 1 }), .1], [K.puffy(20 + i, { ...b, leaves: 16, lod: 2 }), .05]) }
 const rock = (seed: number) => { const f = (x: number, y: number, z: number) => { const v = vor(x * 0.9 + seed * 7, y * 0.9, z * 0.9), v2 = vor(x * 2.3 + seed, y * 2.3 + 4, z * 2.3); return Math.hypot(x / 1.25, y / (0.85 + seed * .13), z) - 1.05 + (v[2] - 0.5) * 0.42 - Math.min(0.12, (v[1] - v[0])) * 1.2 + 0.1 + (v2[2] - .5) * 0.1 + fbm(x * 2, y * 2 + seed, z * 2, 3) * 0.12 }; const m = surfaceNets(f, [-2.2, -1.6, -2.2], [2.2, 2.2, 2.2], 0.09, (p, n) => ({ c: mixc(mixc(ST[(seed * 2) % 5], ST[(seed * 2 + 1) % 5], cl(0.5 + pn(p[0] * 1.4, p[1] * 3, p[2] * 1.4) * 1.4)), GR[1], ss(0.6, 0.9, n[1] + pn(p[0] * 3, 1, p[2] * 3) * .3) * 0.8), ro: 0.78, me: 0, em: 0, det: DET.ROCK }), { project: 1 }); const s = simplify(m, 0.05, 0.05); bakeAO([s], [s], { rays: 24, dist: 1.2 }); return s }
 for (let i = 0; i < 3; i++) { const m = rock(i); pushP('rock' + i + ':r', m, 'inst'); pushP('rock' + i + ':r1', simplify(m, 0.3, 0.3), 'inst'); pushP('rock' + i + ':r2', simplify(m, 0.08, 0.8), 'inst') }
-pushP('tuft', K.tuft(4, ['#4E8F2C', '#C4DD58'], 7, 0.62).mesh(), 'grass')
+pushP('tuft', K.tuft(4, ['#458430', '#A9CB52'], 7, 0.62).mesh(), 'grass')
 { const f = K.tuft(9, ['#4E8F2C', '#9CCB4A'], 4, 0.5); const Rf = rng(5); for (let i = 0; i < 3; i++) { const a = i * 2.1, x = Math.cos(a) * 0.16, z = Math.sin(a) * 0.16, h = 0.5 + i * 0.09; f.set(mt('#5C9A33', 0.6, 0, 1)); f.tri([x - 0.015, 0, z], [x + 0.015, 0, z], [x, h, z]); const col = ['#FF7DA8', '#FFB01F', '#FFF3D6'][i]; for (let k = 0; k < 5; k++) { const b = k * 1.257, b2 = b + 0.55; f.set(mt(col, 0.5, 0, 1)); f.tri([x, h, z], [x + Math.cos(b2) * 0.15, h + 0.04, z + Math.sin(b2) * 0.15], [x + Math.cos(b) * 0.15, h + 0.04, z + Math.sin(b) * 0.15]) } } pushP('flower', f.mesh(), 'grass') }
 
 // ---------- horneado ----------
@@ -176,7 +195,7 @@ const roadM = rd.road.mesh; log('AO')
 await bakeAOP([isl, solid, ramps, roadM], [isl, solid, ramps, roadM], { rays: quick ? 16 : 40, dist: 16, pow: 1.15, bias: 0.06 }); log('AO listo')
 const parts: Part[] = [
   ...split({ name: 'island', mesh: isl, mat: 'terrain', far: true }, 130), ...splitLod({ name: 'solid', mesh: solid, mat: 'world', far: true }, 90), { name: 'ramps', mesh: ramps, mat: 'world' },
-  ...splitX(rd.road, 130), rd.pads, fence, dec.part(), water, ...falls, ...protos,
+  ...splitX(rd.road, 130), { name: 'islotes', mesh: farM, mat: 'terrain' }, { name: 'dirigible', mesh: zepM, mat: 'world' }, rd.pads, fence, dec.part(), water, ...falls, ...protos,
 ]
 function splitX(p: Part, cell: number): Part[] { const m = p.mesh, e = p.extra!, g2 = new Map<string, number[]>(); for (let i = 0; i < m.idx.length; i += 3) { const a = m.idx[i], k = Math.floor(m.pos[a * 3] / cell) + ',' + Math.floor(m.pos[a * 3 + 2] / cell); let l = g2.get(k); if (!l) g2.set(k, l = []); l.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]) } return [...g2].map(([k, l]) => { const map = new Map<number, number>(), idx = new Uint32Array(l.map(v => { let q = map.get(v); if (q === undefined) { q = map.size; map.set(v, q) } return q })), vs = [...map.keys()], pick = (A: any, s: number, T2: any) => { const o = new T2(vs.length * s); vs.forEach((v, i) => { for (let c = 0; c < s; c++) o[i * s + c] = A[v * s + c] }); return o }; return { ...p, name: p.name + ':' + k, mesh: { pos: pick(m.pos, 3, Float32Array), nor: pick(m.nor, 3, Float32Array), col: pick(m.col, 4, Uint8Array), mat: pick(m.mat, 4, Uint8Array), idx }, extra: { ...e, data: pick(e.data, e.size, Float32Array) } } }) }
 await writeWorld('public/gen/saturno.o5', parts, { inst, crowd, hoops, flags: K.flagsOut.map(f => { const p = xf(f.M, [f.x, f.y, f.z]); return [...p.map(v => +v.toFixed(2)), f.c] }), waterY: WY, tower: null, lakeC, pA, counts: Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.length / 6])) })

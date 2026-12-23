@@ -3,10 +3,16 @@ import type { Engine } from './engine'
 import { NOISE, s2l } from './shaders'
 export interface SkyDef {
   zen: number[]; mid: number[]; hor: number[]; nad: number[]; neb: number[][]; nebAmt: number; nebScale: number; sunSize: number; sunCol: number[]; stars: number
+  /** nubes horneadas en el cielo: cantidad de cirros, de cúmulos en el horizonte y de mar de nubes bajo la pista; luz y sombra */
+  clouds?: { hi: number; bank: number; sea: number; lit: number[]; shade: number[] }
   planets: { dir: [number, number, number]; r: number; kind: 0 | 1 | 2 | 3; c: number[][]; tilt?: number; ring?: { in: number; out: number; c: number[][] }; spin?: number }[]
 }
 const SKY_F = /* glsl */`in vec3 vD;out vec4 o;${NOISE}
-uniform vec3 zen,mid,hor,nad,sd,sc,nb[4];uniform float na,ns,ss;
+uniform vec3 zen,mid,hor,nad,sd,sc,nb[4];uniform float na,ns,ss;uniform vec3 cq,cL,cS;
+float bl(vec3 p){return abs(vn3(p)*2.-1.);}
+float puff(vec3 p){return bl(p)*.52+bl(p*2.1+3.)*.27+bl(p*4.3+7.)*.14+bl(p*8.9+1.)*.07;}
+float bank(vec3 d){vec3 p=d*vec3(3.4,5.6,3.4);return fbm3(p)*.78+puff(p*1.5+fbm3(p*2.)*.35)*.36;}
+float sea(vec3 u){return vn3(u*.45)*.5+vn3(u*1.1+5.)*.22+puff(u*.8+2.)*.42;}
 void main(){vec3 d=normalize(vD);float h=d.y;
   vec3 c=h>0.?mix(mix(hor,mid,smoothstep(0.,.28,h)),zen,smoothstep(.18,.85,h)):mix(hor,nad,smoothstep(0.,-.55,h));
   vec3 p=d*ns;vec3 q=vec3(fbm3(p+1.7),fbm3(p+vec3(5.2,1.3,8.)),fbm3(p+vec3(2.,9.2,3.1)));vec3 r=vec3(fbm3(p+3.*q+vec3(1.7,9.2,4.)),fbm3(p+3.*q+vec3(8.3,2.8,1.)),0.);
@@ -14,6 +20,10 @@ void main(){vec3 d=normalize(vD);float h=d.y;
   vec3 n=mix(nb[0],nb[1],clamp(f*f*4.-.4,0.,1.));n=mix(n,nb[2],clamp(length(q)*.9-.25,0.,1.));n=mix(n,nb[3],clamp(r.x*1.7-.6,0.,1.));
   float dens=smoothstep(.32,.85,f+band*.3)*(.35+band);float dark=smoothstep(.45,.75,fbm3(p*1.7+q*2.+11.));
   c+=n*dens*na*(1.-dark*.75)*smoothstep(-.35,.35,h+.25);
+  float s0=max(dot(d,sd),0.);vec3 Lc=cL*(1.+sc*pow(s0,8.)*.35);
+  if(cq.x>0.&&h>0.){vec2 u=d.xz/(h+.22);vec2 wv=vec2(fbm(u*1.3),fbm(u*1.3+7.))*1.1;float n=fbm(u*vec2(2.1,1.2)+wv*1.6);float m=smoothstep(.46,.86,n)*smoothstep(.02,.22,h)*cq.x;float l=clamp((n-fbm((u+sd.xz*.16)*vec2(2.1,1.2)+wv*1.6))*5.+.62,0.,1.);c=mix(c,mix(cS,Lc,l),m*.8);}
+  if(cq.y>0.&&h>-.05){float n=bank(d);float cv=.47+max(h,0.)*.95-(vn3(d*1.9+9.)-.5)*.36;float m=smoothstep(cv,cv+.045,n);if(m>0.&&h<.6){float n2=bank(normalize(d+sd*.06+vec3(0.,.035,0.)));float l=clamp((n-n2)*4.2+.42+clamp(n-cv,0.,.3)*.9,0.,1.);l=l*l*(3.-2.*l);vec3 cc=mix(cS,Lc,l);cc=mix(cc,hor,.92*smoothstep(.2,.0,h)+.08);c=mix(c,cc,m*cq.y);}}
+  if(cq.z>0.&&h<0.){float k=1./(-h+.05);vec3 u=vec3(d.x*k,0.,d.z*k)*.62;float n=sea(u),n2=sea(u+vec3(sd.x,0.,sd.z)*.3);float l=clamp((n-n2)*2.6+.46,0.,1.);l=l*l*(3.-2.*l);float m=smoothstep(.16,.42,n);vec3 cc=mix(cS*.82,Lc,l*mix(.55,1.,smoothstep(.4,.8,n)));cc=mix(mix(nad,cS,.45),cc,m);c=mix(c,mix(hor,cc,smoothstep(.0,-.34,h)),cq.z*smoothstep(.0,-.07,h));}
   float s=max(dot(d,sd),0.);c+=sc*(pow(s,5.)*.09+pow(s,40.)*.22+pow(s,400.)*.9);c+=sc*smoothstep(1.-ss,1.-ss*.55,s)*26.;
   c+=(h31(gl_FragCoord.xyz)-.5)*.006;o=vec4(max(c,0.),1.);}`
 const PLANET_F = /* glsl */`in vec3 vN,vP,vL;out vec4 o;${NOISE}uniform vec3 sd,sc,c0[5],cam,haze;uniform float kind,uTime,ringIn,ringOut,hz;uniform vec3 rn,ctr;uniform float R;
@@ -26,7 +36,7 @@ void main(){vec3 n=normalize(vN),v=normalize(cam-vP);vec3 q=normalize(vL);vec3 a
   else {float f=fbm3(q*3.+fbm3(q*5.)*1.6),g=smoothstep(.06,.0,abs(f-.5));a=mix(c0[0],c0[1],f);em=c0[3]*g*5.+c0[2]*smoothstep(.6,.8,f)*1.1;}
   float nl=dot(n,sd);float l=smoothstep(-.09,.34,nl)*max(nl*.92+.08,0.);float rs=1.;
   if(ringOut>0.){float dn=dot(sd,rn);float t=-dot(vP-ctr,rn)/dn;if(t>0.){float r=length(vP+sd*t-ctr)/R;if(r>ringIn&&r<ringOut)rs=.45+.35*vn(vec2(r*40.,1.));}}
-  vec3 c=a*sc*l*rs*.42+a*.018+em;float f=pow(1.-max(dot(n,v),0.),3.2);c+=mix(c0[3],vec3(1.),.25)*sc*f*smoothstep(-.25,.5,nl)*.32*(kind>1.5&&kind<2.5?0.:1.);
+  vec3 c=a*sc*l*rs*.42+a*(kind>.5?.05*sc+vec3(.03,.045,.08):vec3(.018))+em;float f=pow(1.-max(dot(n,v),0.),3.2);c+=mix(c0[3],vec3(1.),.25)*sc*f*smoothstep(-.25,.5,nl)*.32*(kind>1.5&&kind<2.5?0.:1.);
   float hh=normalize(vP-cam).y;c=mix(c,haze,hz*smoothstep(.36,-.03,hh));o=vec4(c,1.);}`
 const RING_F = /* glsl */`in vec3 vP,vL;out vec4 o;${NOISE}uniform vec3 sd,sc,rc[3],ctr,cam,haze;uniform float R,ri,ro,hz;
 void main(){float r=length(vL.xy);float t=(r-ri)/(ro-ri);if(t<0.||t>1.)discard;float a=vn(vec2(t*22.,3.))*.5+vn(vec2(t*70.,9.))*.3+vn(vec2(t*210.,5.))*.2;float gap=smoothstep(.0,.03,abs(t-.62)-.018)*smoothstep(0.,.02,abs(t-.86)-.006);float al=smoothstep(.0,.08,t)*smoothstep(1.,.9,t)*mix(.18,1.,smoothstep(.22,.62,a))*gap;
@@ -36,7 +46,7 @@ export class Sky {
   group = new THREE.Group(); private rt?: THREE.WebGLCubeRenderTarget; private env?: THREE.WebGLCubeRenderTarget; private mats: THREE.ShaderMaterial[] = []; private spins: { o: THREE.Object3D; v: number }[] = []
   constructor(private e: Engine, public d: SkyDef) {
     const r = e.r, V3 = (a: number[]) => new THREE.Vector3(...a as [number, number, number])
-    const gen = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, depthTest: false, depthWrite: false, vertexShader: `out vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`, fragmentShader: SKY_F, uniforms: { zen: { value: V3(d.zen) }, mid: { value: V3(d.mid) }, hor: { value: V3(d.hor) }, nad: { value: V3(d.nad) }, sd: { value: e.sunDir }, sc: { value: V3(d.sunCol) }, nb: { value: d.neb.map(V3) }, na: { value: d.nebAmt }, ns: { value: d.nebScale }, ss: { value: d.sunSize } } })
+    const gen = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, depthTest: false, depthWrite: false, vertexShader: `out vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`, fragmentShader: SKY_F, uniforms: { zen: { value: V3(d.zen) }, mid: { value: V3(d.mid) }, hor: { value: V3(d.hor) }, nad: { value: V3(d.nad) }, sd: { value: e.sunDir }, sc: { value: V3(d.sunCol) }, nb: { value: d.neb.map(V3) }, na: { value: d.nebAmt }, ns: { value: d.nebScale }, ss: { value: d.sunSize }, cq: { value: d.clouds ? V3([d.clouds.hi, d.clouds.bank, d.clouds.sea]) : V3([0, 0, 0]) }, cL: { value: V3(d.clouds?.lit ?? [1, 1, 1]) }, cS: { value: V3(d.clouds?.shade ?? [.5, .5, .5]) } } })
     const box = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), gen), sc = new THREE.Scene(); sc.add(box); box.frustumCulled = false
     this.rt = new THREE.WebGLCubeRenderTarget(e.q.sky, { type: THREE.HalfFloatType, generateMipmaps: false }); const cc = new THREE.CubeCamera(0.1, 100, this.rt); cc.update(r, sc)
     gen.uniforms.ss.value = d.sunSize * 0.1

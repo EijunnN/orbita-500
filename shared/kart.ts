@@ -159,7 +159,8 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
   // normal con pendiente de rampa
   let nx = f.ux, ny = f.uy, nz = f.uz
   if (rh > 0.001 || (grounded && tr.surfH(ns + 0.6, lat) > 0.001)) {
-    const g = (tr.surfH(ns + 0.4, lat) - rh) / 0.4; const gg = clamp(g, -0.2, 0.75)
+    let g = (tr.surfH(ns + 0.4, lat) - rh) / 0.4; if (g < -0.3) g = (rh - tr.surfH(ns - 0.4, lat)) / 0.4   // el labio lanza, no frena
+    const gg = clamp(g, -0.2, 0.75)
     nx -= f.fx * gg; ny -= f.fy * gg; nz -= f.fz * gg; const l = 1 / Math.hypot(nx, ny, nz); nx *= l; ny *= l; nz *= l
   }
 
@@ -241,6 +242,7 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
     if (k.ground) {
       on(EV.JUMP, k, 0)
       if (!solid || rh > 0 || h > 0.4) {                                   // salida de rampa: ayuda para llegar al otro lado
+        if (solid && k.speed > 20 && vn0 > 3) { const p = Math.min(4.2, k.speed * 0.085); k.vx += f.ux * p; k.vy += f.uy * p; k.vz += f.uz * p }   // rampa suelta: vuelo generoso
         let gap = 0; for (const q of tr.gaps) { const d = tr.delta(ns, q.s0); if (d > -14 && d < 4) gap = 1 }
         if (gap) { const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz, min = k.vmax * 1.02; if (vf > 10 && vf < min) { const add = (min - vf) * 0.85; k.vx += f.fx * add; k.vy += f.fy * add; k.vz += f.fz * add } }
       }

@@ -63,7 +63,7 @@ export function createHud(host: GameHost): Hud {
     rows.push(r); bySlot[slot] = r
     return r
   }
-  const flashK = [{ opacity: 0.95 }, { opacity: 0 }]
+  const flashK = [{ opacity: 0.5 }, { opacity: 0 }]
   let rr = 0
   const tower = (t: TowerRow[]) => {
     const n = t.length < MAXR ? t.length : MAXR
@@ -72,7 +72,7 @@ export function createHud(host: GameHost): Hud {
       const d = t[i], r = bySlot[d.slot] ?? mkRow(d.slot)
       if (r.pos !== i) {
         if (r.pos < 0) { r.st.transition = 'none'; r.el.hidden = false; r.st.transform = ROW[i]; void r.el.offsetWidth; r.st.transition = '' }
-        else { r.st.transform = ROW[i]; r.flash.className = i < r.pos ? 'tr-f up' : 'tr-f'; r.flash.animate(flashK, 700); r.st.zIndex = i < r.pos ? '2' : '1' }
+        else { r.st.transform = ROW[i]; r.flash.className = i < r.pos ? 'tr-f up' : 'tr-f'; r.flash.animate(flashK, 420); r.st.zIndex = i < r.pos ? '2' : '1' }
         r.pos = i
       }
       if (r.label !== d.name) { r.label = d.name; r.name.nodeValue = d.name; r.num.textContent = d.num }

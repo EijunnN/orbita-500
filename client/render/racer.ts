@@ -45,6 +45,7 @@ vec3 hue(float h){return clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);
 void main(){
   int l=int(vM.w*255.+.5);
   if(uGhost>0.&&h21(floor(gl_FragCoord.xy))<uGhost)discard;
+  float nf=smoothstep(1.2,2.9,length(uCam-vP));if(nf<1.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>=nf)discard;
   vec3 N=normalize(vN),V=normalize(uCam-vP),alb=vC.rgb;float ro=vM.x,me=vM.y,ao=vC.a;vec3 em=vC.rgb*vM.z*vM.z*8.;
   float coat=0.,fuzz=0.,sss=0.;
   if(l==4){vec2 u=vUv*uNumR.zw+uNumR.xy;vec4 t=texture(uNum,u);float disc=vC.r>.5?t.r:0.;float a=max(disc,max(t.g,t.b));if(a<.5)discard;alb=mix(vec3(.9,.82,.66),vec3(.012,.01,.03),t.g);if(vC.r<.5)alb=t.g>.5?vec3(.9,.82,.66):vec3(.012,.01,.03);coat=1.;ro=.3;}
