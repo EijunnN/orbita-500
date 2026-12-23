@@ -12,7 +12,7 @@ Carreras de karts en el espacio, en el navegador: rampas gigantes, trompos y mor
 | Objeto / lanzarlo atrás | E o Intro / Q | X / B | botón redondo |
 | Pausa | Esc | Start | ❚❚ |
 
-Mantén el derrape para cargar uno de tres turbos. En un salto, cada pulsación encadena una voltereta hacia donde apuntes (adelante, atrás, a los lados o en diagonal; en el táctil, moviendo el volante también arriba y abajo) y al caer te lo pagan en turbo; si aterrizas a medio giro, vale un nivel menos.
+Mantén el derrape para cargar uno de tres turbos. En un salto, mantén el mismo botón y el kart gira libre hacia donde apuntes (adelante, atrás, a los lados o en diagonal; en el táctil, moviendo el volante también arriba y abajo). Suelta para enderezarlo. Cada vuelta entera suma y al caer te la pagan en turbo; si aterrizas muy torcido, vale un nivel menos.
 
 ## Desarrollo
 

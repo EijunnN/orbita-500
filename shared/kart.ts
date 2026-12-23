@@ -6,8 +6,8 @@ export const DT = 1 / 60
 export const GRAV = 24
 export const BASE_SPEED = 41
 export const HOP = 3.7
-/** duración de un giro acrobático (s). trickId = tipo | nº de giro << 4. Tipos: 0 trompo plano; 1..8 volteretas cada 45° desde adelante en sentido horario (1 adelante, 3 derecha, 5 atrás, 7 izquierda; pares, diagonales) */
-export const TRICK_D = 0.62
+/** velocidad de giro en el aire (rad/s): una vuelta cada 0,55 s. trickId = tipo | nº de vuelta << 4. Tipos: 1..8 cada 45° desde adelante en sentido horario (1 adelante, 3 derecha, 5 atrás, 7 izquierda; pares, diagonales); 9, direcciones mezcladas */
+export const FLIP_W = 11.4
 export const DRIFT_T = [0.85, 1.75, 2.9]            // s de carga por nivel
 const DRIFT_BOOST = [0.65, 1.15, 1.9]
 export const RAD = 1.05
@@ -40,6 +40,8 @@ export interface Kart {
   locked: boolean                             // salida / fin
   hopBuf: number; driftHeld: boolean
   flipBuf: number; flipX: number; flipY: number   // truco pulsado un poco antes de poder hacerlo
+  qx: number; qy: number; qz: number; qw: number  // orientación acrobática sobre la normal (x izquierda, y arriba, z adelante)
+  wx: number; wy: number; wz: number; flA: number // velocidad de giro y ángulo total dado en este salto
   speed: number                               // velocidad hacia delante
   scrape: number                              // rozando muro (0..1), signo en scrapeSide
   scrapeSide: number
@@ -67,7 +69,7 @@ export function makeKart(slot: number, load: Loadout): Kart {
     slot, load, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dx: 0, dy: 0, dz: 1, ux: 0, uy: 1, uz: 0, s: 0, lat: 0, h: 0, prog: 0,
     ground: true, air: 0, airPeak: 0, steer: 0, drift: 0, driftT: 0, driftLv: 0, driftYaw: 0, boostT: 0, boostPow: 0, boostKind: 0,
     trick: 0, trickT: 0, trickId: 0, spinT: 0, spinKind: 0, invT: 0, shrinkT: 0, shield: 0, cometT: 0, nuts: 0, fallT: 0, respT: 0, draft: 0,
-    locked: true, hopBuf: 0, driftHeld: false, flipBuf: 0, flipX: 0, flipY: 0, speed: 0, scrape: 0, scrapeSide: 0, offroad: false,
+    locked: true, hopBuf: 0, driftHeld: false, flipBuf: 0, flipX: 0, flipY: 0, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0, flA: 0, speed: 0, scrape: 0, scrapeSide: 0, offroad: false,
     vmax: st.vmax, acc: st.acc, turn: st.turn, mass: st.mass, padCd: 0, wrongT: 0, pullX: 0, pullY: 0, pullZ: 0,
   }
 }
@@ -177,12 +179,13 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
       const vn = vn0
       if (k.air > 0.12) {
         on(EV.LAND, k, clamp(-vn / 14, 0, 1.4))
-        if (k.trick > 0) { const lv = k.trickT < TRICK_D * 0.8 && k.trick > 1 ? k.trick - 1 : k.trick; addBoost(k, [0, 0.7, 1.05, 1.45][lv], [0, 0.8, 0.95, 1.1][lv], BK.TRICK, on); on(EV.TRICK_LAND, k, lv) }
+        // cuenta cada vuelta entera (se perdonan 50°); caer muy torcido resta un nivel
+        if (k.trick > 0) { const c = Math.floor((k.flA + 0.9) / 6.2832), up = 1 - 2 * (k.qx * k.qx + k.qz * k.qz), lv = Math.min(3, Math.max(k.flA > 3.1 ? 1 : 0, up < 0.2 ? c - 1 : c)); if (lv) addBoost(k, [0, 0.7, 1.05, 1.45][lv], [0, 0.8, 0.95, 1.1][lv], BK.TRICK, on); if (lv) on(EV.TRICK_LAND, k, lv) }
       }
-      k.trick = 0; k.trickId = 0; k.trickT = 0; k.flipBuf = 0; k.airPeak = 0
-      if (inp.drift && Math.abs(k.steer) > 0.2 && k.speed > 14 && !spin && !k.locked) startDrift(k, Math.sign(k.steer), on)
+      const tricked = k.trick > 0; k.trick = 0; k.trickId = 0; k.trickT = 0; k.flA = 0; k.flipBuf = 0; k.airPeak = 0
+      if (!tricked && inp.drift && Math.abs(k.steer) > 0.2 && k.speed > 14 && !spin && !k.locked) startDrift(k, Math.sign(k.steer), on)
     }
-    k.ground = true; k.air = 0
+    k.ground = true; k.air = 0; settle(k, dt, true)
     // posar sobre la superficie
     k.x -= f.ux * h; k.y -= f.uy * h; k.z -= f.uz * h
     const vn = k.vx * nx + k.vy * ny + k.vz * nz; k.vx -= nx * vn; k.vy -= ny * vn; k.vz -= nz * vn
@@ -246,27 +249,33 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
       if (!solid || rh > 0 || h > 0.4) {                                   // salida de rampa: ayuda para llegar al otro lado
         if (solid && k.speed > 20 && vn0 > 3) { const p = Math.min(4.2, k.speed * 0.085); k.vx += f.ux * p; k.vy += f.uy * p; k.vz += f.uz * p }   // rampa suelta: vuelo generoso
         let gap = 0; for (const q of tr.gaps) { const d = tr.delta(ns, q.s0); if (d > -14 && d < 4) gap = 1 }
-        if (gap) { const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz, min = k.vmax * 1.02; if (vf > 10 && vf < min) { const add = (min - vf) * 0.85; k.vx += f.fx * add; k.vy += f.fy * add; k.vz += f.fz * add } }
+        if (gap) { const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz, min = Math.max(k.vmax, BASE_SPEED * 0.93) * 1.02; if (vf > 10 && vf < min) { const add = (min - vf) * 0.85; k.vx += f.fx * add; k.vy += f.fy * add; k.vz += f.fz * add } }
       }
     }
     k.ground = false; k.air += dt; if (h > k.airPeak && solid) k.airPeak = h
     const G = GRAV * tr.grav[i]
     k.vx -= f.ux * G * dt; k.vy -= f.uy * G * dt; k.vz -= f.uz * G * dt
+    if (press) { k.flipBuf = 0.24; k.flipX = inp.flipX; k.flipY = inp.flipY }
+    const flip = !spin && !k.locked && !k.drift && k.fallT <= 0 && k.air > 0.05 && (inp.drift || k.flipBuf > 0) && (k.trick > 0 || !solid || h > 1.3 || vn0 > HOP + 1.2)
     // control aéreo
     if (!k.locked && !spin) {
-      rotateDir(k, k.ux, k.uy, k.uz, -k.steer * 0.62 * dt)
-      const vl = k.steer * 9 * dt; k.vx += f.rx * vl; k.vy += f.ry * vl; k.vz += f.rz * vl
+      const cs = flip && inp.flipX ? 0.3 : 1                                // volteando de lado, la dirección apenas desvía el vuelo
+      rotateDir(k, k.ux, k.uy, k.uz, -k.steer * 0.62 * cs * dt)
+      const vl = k.steer * 9 * cs * dt; k.vx += f.rx * vl; k.vy += f.ry * vl; k.vz += f.rz * vl
       const fw = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz
-      if (!solid && fw < k.vmax * 0.96 && fw > 8) { const p = 9 * dt; k.vx += f.fx * p; k.vy += f.fy * p; k.vz += f.fz * p }
+      if (!solid && fw < Math.max(k.vmax, BASE_SPEED * 0.93) * 0.96 && fw > 8) { const p = 9 * dt; k.vx += f.fx * p; k.vy += f.fy * p; k.vz += f.fz * p }
     }
-    // acrobacias a lo NASCAR Rumble: cada pulsación añade un giro completo en la dirección elegida; se encadenan mientras haya aire
-    if (k.flipBuf > 0) { k.flipBuf -= dt; if (!k.flipX && !k.flipY) { k.flipX = inp.flipX; k.flipY = inp.flipY } }
-    if (press) { k.flipBuf = 0.24; k.flipX = inp.flipX; k.flipY = inp.flipY }
-    if (k.flipBuf > 0 && !spin && k.air > 0.05 && k.fallT <= 0 && (k.trick === 0 || k.trickT > TRICK_D * 0.62)) {
-      if (!solid || h > 1.1 || vn0 > 5.5 || k.trick > 0) {
-        const n = k.trick ? (k.trickId >> 4) + 1 : 1, id = k.flipX || k.flipY ? (Math.round(Math.atan2(k.flipX, k.flipY) / (Math.PI / 4)) + 8) % 8 + 1 : n % 2
-        k.trick = Math.min(3, n); k.trickId = id | Math.min(15, n) << 4; k.trickT = 0; k.flipBuf = 0; on(EV.TRICK, k, n)
-      }
+    // acrobacias a lo NASCAR Rumble: con el botón mantenido el kart gira libre hacia donde se apunte y suma vueltas; al soltarlo termina la vuelta y se endereza
+    if (k.flipBuf > 0) k.flipBuf -= dt
+    if (flip) {
+      let r = inp.flipX, f = inp.flipY; if (!r && !f && k.flipBuf > 0) { r = k.flipX; f = k.flipY }
+      if (!r && !f) { const w = Math.hypot(k.wx, k.wz); if (w > 2) { r = k.wz / w; f = k.wx / w } else f = 1 }        // sin apuntar: sigue como iba
+      const l = FLIP_W / Math.hypot(r, f), e = 1 - Math.exp(-dt * 13); k.wx += (f * l - k.wx) * e; k.wy -= k.wy * e; k.wz += (r * l - k.wz) * e
+      const n = Math.floor(k.flA / 6.2832 + 0.002) + 1, last = k.trickId >> 4, id = (Math.round(Math.atan2(r, f) / (Math.PI / 4)) + 8) % 8 + 1
+      if (!k.trick || n > last) { const mix = last > 0 && (k.trickId & 15) !== id; k.trick = Math.min(3, n); k.trickId = (mix ? 9 : id) | Math.min(15, n) << 4; k.trickT = 0; on(EV.TRICK, k, n) }
+      turn(k, dt); k.flA += Math.hypot(k.wx, k.wy, k.wz) * dt; k.flipBuf = 0
+    } else if (k.qw < 0.99999 || k.wx || k.wz) {
+      settle(k, dt, false); if (k.trick) { k.flA += Math.hypot(k.wx, k.wy, k.wz) * dt; if (k.qw === 1) k.flA = Math.round(k.flA / 6.2832) * 6.2832 }
     }
     if (k.trick) k.trickT += dt
     if (k.drift && k.air > 0.35) endDrift(k, on, false)
@@ -291,10 +300,27 @@ export function respawn(k: Kart, tr: Track, on: Listener) {
   // retrocede a suelo firme fuera de rampas y huecos
   let s = k.s; for (let n = 0; n < 400; n++) { const i = tr.idx(s), j = tr.idx(s + 10); if (tr.solid[i] && tr.solid[j] && Math.abs(tr.U[i * 3 + 1]) > 0.55 && !nearGap(tr, s)) break; s -= 2 }
   const d = tr.delta(k.s, s); k.prog += d; k.s = tr.wrap(s); k.lat = clamp(k.lat, -3, 3)
-  k.fallT = 0; k.respT = 1.15; k.boostT = 0; k.drift = 0; k.driftT = 0; k.driftLv = 0; k.spinT = 0; k.trick = 0; k.nuts = Math.max(0, k.nuts - 2)
+  k.fallT = 0; k.respT = 1.15; k.boostT = 0; k.drift = 0; k.driftT = 0; k.driftLv = 0; k.spinT = 0; k.trick = 0; k.trickId = 0; k.flA = 0; k.qx = k.qy = k.qz = k.wx = k.wy = k.wz = 0; k.qw = 1; k.nuts = Math.max(0, k.nuts - 2)
   on(EV.RESPAWN, k, 0)
 }
 function nearGap(tr: Track, s: number) { for (const g of tr.gaps) { const d = tr.delta(s, g.s0); if (d > -2 && d < 46) return true; const e = tr.delta(g.s0, s); if (e >= 0 && e < g.s1 - g.s0 + 2) return true } return false }
+
+/** gira la orientación acrobática con la velocidad angular actual (ejes del circuito, no del kart: adelante siempre es adelante) */
+function turn(k: Kart, dt: number) {
+  const w = Math.hypot(k.wx, k.wy, k.wz); if (w < 1e-4) return
+  const a = w * dt / 2, s = Math.sin(a) / w, x = k.wx * s, y = k.wy * s, z = k.wz * s, c = Math.cos(a), { qx, qy, qz, qw } = k
+  const X = c * qx + x * qw + y * qz - z * qy, Y = c * qy - x * qz + y * qw + z * qx, Z = c * qz + x * qy - y * qx + z * qw, W = c * qw - x * qx - y * qy - z * qz, l = (W < 0 ? -1 : 1) / Math.hypot(X, Y, Z, W)
+  k.qx = X * l; k.qy = Y * l; k.qz = Z * l; k.qw = W * l
+}
+/** termina la vuelta con la inercia que lleva (o por el camino corto) hasta quedar derecho */
+function settle(k: Kart, dt: number, short: boolean) {
+  const s = Math.hypot(k.qx, k.qy, k.qz), th = 2 * Math.atan2(s, k.qw), v = Math.hypot(k.wx, k.wy, k.wz)
+  const first = !short && k.trick > 0 && k.flA < 3.1                      // un toque corto también da la vuelta entera
+  if (th < 0.05 && !first && (short || v < 3)) { if (s || v) { k.qx = k.qy = k.qz = k.wx = k.wy = k.wz = 0; k.qw = 1 } return }
+  const ax = s > 1e-4 ? k.qx / s : 0, ay = s > 1e-4 ? k.qy / s : 0, az = s > 1e-4 ? k.qz / s : 0, long = !short && (first || th > 0.6) && ax * k.wx + ay * k.wy + az * k.wz > 0
+  const rem = long ? 6.2832 - th : -th, sp = Math.sign(rem) * Math.min(short ? 20 : FLIP_W, Math.abs(rem) * (short ? 16 : 12)), e = 1 - Math.exp(-dt * (short ? 30 : 16))
+  k.wx += (ax * sp - k.wx) * e; k.wy += (ay * sp - k.wy) * e; k.wz += (az * sp - k.wz) * e; turn(k, dt)
+}
 
 function startDrift(k: Kart, d: number, on: Listener) { k.drift = d; k.driftT = 0; k.driftLv = 0; on(EV.DRIFT_START, k, d) }
 function endDrift(k: Kart, on: Listener, give: boolean) {

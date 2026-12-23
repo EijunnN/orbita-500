@@ -9,7 +9,7 @@ import { loadRig, Racer } from '../render/racer'
 import { paintColors } from '../ui/paints'
 import { getTrack } from '../../shared/tracks'
 import { Track, type Frame } from '../../shared/track'
-import { addBoost, BASE_SPEED, BK, collide, DRIFT_T, DT, EV, hitKart, type Kart, makeKart, placeKart, stepKart, TRICK_D } from '../../shared/kart'
+import { addBoost, BASE_SPEED, BK, collide, DRIFT_T, DT, EV, hitKart, type Kart, makeKart, placeKart, stepKart, FLIP_W } from '../../shared/kart'
 import { drive, newBrain } from '../../shared/bot'
 import { type Ent, FL, KART_BYTES, MSG_STATE, type NetKart, newNet, readEnt, readKart, type SMsg, SNAP_HEAD, writeKart } from '../../shared/proto'
 import { hazards, pullTo, updateDraft } from '../../shared/room'
@@ -18,7 +18,7 @@ import type { EngineVoice, GameAudio } from '../audio/contract'
 import type { Session } from './session'
 
 const V = () => new THREE.Vector3(), cl = (v: number, a = 0, b = 1) => v < a ? a : v > b ? b : v, ez = (r: number, dt: number) => 1 - Math.exp(-r * dt), ss = (a: number, b: number, v: number) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t) }
-const TRICKS = ['Trompo aéreo', 'Mortal', 'Mortal cruzado', 'Tonel', 'Atrás cruzado', 'Mortal atrás', 'Atrás cruzado', 'Tonel', 'Mortal cruzado'], MULT = ['', '', 'Doble ', 'Triple ', 'Cuádruple ', 'Quíntuple ']
+const TRICKS = ['Trompo aéreo', 'Mortal', 'Mortal cruzado', 'Tonel', 'Atrás cruzado', 'Mortal atrás', 'Atrás cruzado', 'Tonel', 'Mortal cruzado', 'Combo'], MULT = ['', '', 'Doble ', 'Triple ', 'Cuádruple ', 'Quíntuple ']
 export interface GridRow { slot: number; name: string; load: { char: number; kart: number; paint: number }; bot: boolean; pos: number }
 interface Rem { row: GridRow; r: Racer; fx: number; n: NetKart; t: number; x: number; y: number; z: number; dx: number; dy: number; dz: number; ux: number; uy: number; uz: number; s: number; lat: number; speed: number; trickN: number; trickT: number; air: number; h: number; ev: EngineVoice | null; slot: number; place: number; lap: number; flags: number; ghost: number; first: boolean; fin: number; prevD: number; lod: number }
 const orient = (r: Racer, x: number, y: number, z: number, dx: number, dy: number, dz: number, ux: number, uy: number, uz: number) => { // base ortonormal: X=izquierda
@@ -26,13 +26,15 @@ const orient = (r: Racer, x: number, y: number, z: number, dx: number, dy: numbe
   const e = M4.elements; e[0] = lx; e[1] = ly; e[2] = lz; e[4] = ux; e[5] = uy; e[6] = uz; e[8] = fx; e[9] = fy; e[10] = fz; r.root.position.set(x, y, z); r.root.quaternion.setFromRotationMatrix(M4); r.root.updateMatrixWorld()
 }
 const M4 = new THREE.Matrix4()
+/** o = mezcla normalizada de a hacia b, por el camino corto */
+const mixQ = (o: Float32Array, a: ArrayLike<number>, b: { qx: number; qy: number; qz: number; qw: number }, t: number) => { const s = a[0] * b.qx + a[1] * b.qy + a[2] * b.qz + a[3] * b.qw < 0 ? -t : t, u = 1 - t, x = a[0] * u + b.qx * s, y = a[1] * u + b.qy * s, z = a[2] * u + b.qz * s, w = a[3] * u + b.qw * s, l = (w < 0 ? -1 : 1) / (Math.hypot(x, y, z, w) || 1); o[0] = x * l; o[1] = y * l; o[2] = z * l; o[3] = w * l }
 export interface RaceOpts { e: Engine; audio: GameAudio; ses: Session; load: Extract<SMsg, { e: 'load' }>; settings: () => Settings; mode: Mode; event: (e: HudEvent) => void; bestLap: number; rumble: (a: number, ms: number) => void; ghost?: Ghost | null }
 export interface Ghost { load: { char: number; kart: number; paint: number }; ms: number; d: Float32Array }
 
 export class Race {
   tr: Track; w!: WorldView; fx!: Fx; me: Kart; meR!: Racer; meFx = 0; rem: Rem[] = []; mySlot: number; phase: 'load' | 'count' | 'race' | 'end' = 'load'
   /** reloj de carrera (s) */
-  t = -6.4; private acc = 0; private p = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, ux: 0, uy: 1, uz: 0, yaw: 0 }; private n = 0; private stBuf = new Uint8Array(5 + KART_BYTES); private stDv = new DataView(this.stBuf.buffer)
+  t = -6.4; private acc = 0; private p = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, ux: 0, uy: 1, uz: 0, yaw: 0, q: [0, 0, 0, 1] }; private n = 0; private stBuf = new Uint8Array(5 + KART_BYTES); private stDv = new DataView(this.stBuf.buffer)
   item = 0; itemN = 0; roll = 0; private prevItem = false; private prevBack = false; lap = 0; lapStart = 0; bestLap = 0; finPlace = 0; private brain = newBrain(.9, 3); private auto: Input = { steer: 0, gas: 0, brake: 0, drift: false, item: false, itemBack: false, lookBack: false, flipX: 0, flipY: 0 }
   rev = 0; private revHeld = 0; private ents: Ent[] = Array.from({ length: 40 }, () => ({ id: 0, type: 0, owner: 0, s: 0, lat: 0, h: 0, aux: 0 })); private entN = 0; private entAge = new Map<number, { s: number; lat: number; h: number; ps: number; vs: number; t: number; seen: number }>()
   private f: Frame = Track.frame(); private g: Frame = Track.frame(); private boxCd: Float32Array; private nutCd: Float32Array
@@ -136,7 +138,7 @@ export class Race {
   }
   private go() { const k = this.me; k.locked = false; const r = this.rev; if (r > .6 && r < .84) { addBoost(k, r > .68 && r < .78 ? 1.5 : 1.0, 1.05, BK.START, this.on) } else if (r >= .95) { k.spinT = .001; this.o.audio.play('spinout', { vol: .5 }); k.vmax *= 1 } this.cheer = 1; this.cam.kick = .6 }
   /** estado del paso anterior, para interpolar en pantallas de más de 60 Hz */
-  private keep() { const k = this.me, p = this.p; p.x = k.x; p.y = k.y; p.z = k.z; p.dx = k.dx; p.dy = k.dy; p.dz = k.dz; p.ux = k.ux; p.uy = k.uy; p.uz = k.uz; p.yaw = k.driftYaw }
+  private keep() { const k = this.me, p = this.p; p.x = k.x; p.y = k.y; p.z = k.z; p.dx = k.dx; p.dy = k.dy; p.dz = k.dz; p.ux = k.ux; p.uy = k.uy; p.uz = k.uz; p.yaw = k.driftYaw; p.q[0] = k.qx; p.q[1] = k.qy; p.q[2] = k.qz; p.q[3] = k.qw }
   private step(inp: Input) {
     const k = this.me, tr = this.tr; this.keep()
     if (this.phase === 'count') { const g = this.t > -3.25 && inp.gas > .3; this.revHeld = g ? this.revHeld + DT : 0; this.rev = cl(this.rev + (g ? DT * .42 : -DT * .9)) }
@@ -157,7 +159,7 @@ export class Race {
   private visual(dt: number, al: number) {
     const k = this.me, r = this.meR, s = r.st, x = this.p.x + (k.x - this.p.x) * al, y = this.p.y + (k.y - this.p.y) * al, z = this.p.z + (k.z - this.p.z) * al; this.fx.begin()
     { const p = this.p, m = (a: number, b: number) => a + (b - a) * al; const a = m(p.ux, k.ux), b = m(p.uy, k.uy), c = m(p.uz, k.uz), l = 1 / (Math.hypot(a, b, c) || 1); orient(r, x, y, z, m(p.dx, k.dx), m(p.dy, k.dy), m(p.dz, k.dz), a * l, b * l, c * l) }
-    s.speed = k.speed; s.steer = k.steer; s.drift = k.drift; s.driftYaw = this.p.yaw + (k.driftYaw - this.p.yaw) * al; s.driftLv = k.driftLv; s.ground = k.ground; s.air = k.air; s.boost = k.boostT > 0 ? Math.min(1, k.boostT * 4) * Math.min(1, k.boostPow) : 0; s.boostKind = k.boostKind; s.trick = k.trick; s.trickT = Math.max(0, k.trickT - (1 - al) * DT); s.trickId = k.trickId; s.spinT = k.spinT > 0 ? k.spinT + (1 - al) * DT : 0; s.spinKind = k.spinKind; s.shrink += ((k.shrinkT > 0 ? 1 : 0) - s.shrink) * ez(7, dt); s.star = k.cometT > 0; s.inv = k.invT > 0 && k.spinT <= 0 && !this.camFn; s.idleRev = this.phase === 'count' ? this.rev : 0; s.brake = this.brakeIn > .3; s.lookBack = false; s.ghost = 0
+    s.speed = k.speed; s.steer = k.steer; s.drift = k.drift; s.driftYaw = this.p.yaw + (k.driftYaw - this.p.yaw) * al; s.driftLv = k.driftLv; s.ground = k.ground; s.air = k.air; s.boost = k.boostT > 0 ? Math.min(1, k.boostT * 4) * Math.min(1, k.boostPow) : 0; s.boostKind = k.boostKind; s.trick = k.trick; s.trickT = Math.max(0, k.trickT - (1 - al) * DT); s.trickId = k.trickId; mixQ(s.fq, this.p.q, k, al); s.fwx = k.wx / FLIP_W; s.fwz = k.wz / FLIP_W; s.spinT = k.spinT > 0 ? k.spinT + (1 - al) * DT : 0; s.spinKind = k.spinKind; s.shrink += ((k.shrinkT > 0 ? 1 : 0) - s.shrink) * ez(7, dt); s.star = k.cometT > 0; s.inv = k.invT > 0 && k.spinT <= 0 && !this.camFn; s.idleRev = this.phase === 'count' ? this.rev : 0; s.brake = this.brakeIn > .3; s.lookBack = false; s.ghost = 0
     r.look = NaN; if (this.phase === 'end') r.pose = this.finPlace <= 3 ? 'win' : this.finPlace > 5 ? 'lose' : 'race'
     r.update(dt); r.root.updateMatrixWorld(); this.fx.kart(this.meFx, dt, k.vx, k.vy, k.vz, k.offroad, k.scrape * k.scrapeSide, 1, k.shield > 0, Math.max(0, k.h))
     const C = this.o.e.cam.position
@@ -178,7 +180,7 @@ export class Race {
     const r = q.r, s = r.st; orient(r, q.x, q.y, q.z, q.dx, q.dy, q.dz, q.ux, q.uy, q.uz)
     if (gr && !s.ground && q.air > .15) { r.land(cl(q.air * .7, .1, 1)); const d = Math.hypot(q.x - C.x, q.y - C.y, q.z - C.z); if (d < 60) this.fx.land(q.x, q.y, q.z, cl(q.air * .5, .1, .8), !!(fl & FL.OFF)) }
     q.air = gr ? 0 : q.air + dt; const tl = (fl & FL.TR1 ? 1 : 0) + (fl & FL.TR2 ? 2 : 0); q.trickT += dt
-    s.speed = q.speed; s.steer = n.steer; s.drift = fl & FL.DR_R ? 1 : fl & FL.DR_L ? -1 : 0; s.driftYaw += (n.driftYaw - s.driftYaw) * ez(14, dt); s.driftLv = (fl & FL.LV1 ? 1 : 0) + (fl & FL.LV2 ? 2 : 0); s.ground = gr; s.air = q.air; s.boost += ((fl & FL.BOOST ? 1 : 0) - s.boost) * ez(12, dt); s.boostKind = n.boostKind; s.trick = tl; s.trickT = q.trickT; s.trickId = n.trickId; s.spinKind = n.spinKind; s.spinT = Math.max(0, n.spinT - age); s.shrink += ((fl & FL.SHRINK ? 1 : 0) - s.shrink) * ez(7, dt); s.star = !!(fl & FL.COMET); s.inv = !!(fl & FL.INV) && n.spinT <= 0 && !this.camFn; s.idleRev = this.phase === 'count' ? .25 + .2 * Math.sin(this.t * 5 + q.slot) : 0; if (fl & FL.FIN) r.pose = q.place <= 3 ? 'win' : 'race'
+    s.speed = q.speed; s.steer = n.steer; s.drift = fl & FL.DR_R ? 1 : fl & FL.DR_L ? -1 : 0; s.driftYaw += (n.driftYaw - s.driftYaw) * ez(14, dt); s.driftLv = (fl & FL.LV1 ? 1 : 0) + (fl & FL.LV2 ? 2 : 0); s.ground = gr; s.air = q.air; s.boost += ((fl & FL.BOOST ? 1 : 0) - s.boost) * ez(12, dt); s.boostKind = n.boostKind; s.trick = tl; s.trickT = q.trickT; s.trickId = n.trickId; mixQ(s.fq, s.fq, n, ez(18, dt)); { const id = n.trickId & 15, a = (id - 1) * Math.PI / 4, on = tl && id < 9 && n.qw < .99 ? 1 : 0; s.fwx += (Math.cos(a) * on - s.fwx) * ez(10, dt); s.fwz += (Math.sin(a) * on - s.fwz) * ez(10, dt) } s.spinKind = n.spinKind; s.spinT = Math.max(0, n.spinT - age); s.shrink += ((fl & FL.SHRINK ? 1 : 0) - s.shrink) * ez(7, dt); s.star = !!(fl & FL.COMET); s.inv = !!(fl & FL.INV) && n.spinT <= 0 && !this.camFn; s.idleRev = this.phase === 'count' ? .25 + .2 * Math.sin(this.t * 5 + q.slot) : 0; if (fl & FL.FIN) r.pose = q.place <= 3 ? 'win' : 'race'
     // mirar al jugador si está cerca
     { const k = this.me, lx = k.x - q.x, ly = k.y - q.y, lz = k.z - q.z, d = Math.hypot(lx, ly, lz); if (d < 9) { const e2 = r.root.matrixWorld.elements, side = lx * e2[0] + ly * e2[1] + lz * e2[2], fw = lx * e2[8] + ly * e2[9] + lz * e2[10]; r.look = -Math.atan2(side, fw + 2) * .6 } else r.look = NaN }
     const d = Math.hypot(q.x - C.x, q.y - C.y, q.z - C.z), T = this.o.e.q.tier, L = T >= 2 ? [15, 55] : T === 1 ? [0, 34] : [0, 16], l = d < L[0] ? 0 : d < L[1] ? 1 : 2; r.setLod(l); r.alpha = this.camFn ? 1 : .1 + .9 * cl((d - 2.3) / 1.9); r.update(dt); r.root.updateMatrixWorld(); const near = d < 45 ? 1 : d < 110 ? .45 : 0

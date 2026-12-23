@@ -1,16 +1,16 @@
 // Protocolo binario compacto para estados; los sucesos van en JSON.
 import type { Kart } from './kart'
 export const MSG_STATE = 1, MSG_SNAP = 2
-export const KART_BYTES = 47, ENT_BYTES = 14, SNAP_HEAD = 9
+export const KART_BYTES = 50, ENT_BYTES = 14, SNAP_HEAD = 9
 export const FL = { GROUND: 1, DR_R: 2, DR_L: 4, LV1: 8, LV2: 16, BOOST: 32, SHIELD: 64, COMET: 128, SHRINK: 256, RESP: 512, FIN: 1024, TR1: 2048, TR2: 4096, INV: 8192, BRAKE: 16384, OFF: 32768 } as const
 
 /** Estado remoto de un kart tal y como llega por la red */
 export interface NetKart {
   slot: number; flags: number; x: number; y: number; z: number; vx: number; vy: number; vz: number
   dx: number; dy: number; dz: number; ux: number; uy: number; uz: number; s: number
-  driftYaw: number; steer: number; trickId: number; boostKind: number; lap: number; place: number; item: number; spinT: number; spinKind: number; draft: number
+  driftYaw: number; steer: number; trickId: number; boostKind: number; lap: number; place: number; item: number; spinT: number; spinKind: number; draft: number; qx: number; qy: number; qz: number; qw: number
 }
-export const newNet = (): NetKart => ({ slot: 0, flags: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dx: 0, dy: 0, dz: 1, ux: 0, uy: 1, uz: 0, s: 0, driftYaw: 0, steer: 0, trickId: 0, boostKind: 0, lap: 0, place: 0, item: 0, spinT: 0, spinKind: 0, draft: 0 })
+export const newNet = (): NetKart => ({ slot: 0, flags: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dx: 0, dy: 0, dz: 1, ux: 0, uy: 1, uz: 0, s: 0, driftYaw: 0, steer: 0, trickId: 0, boostKind: 0, lap: 0, place: 0, item: 0, spinT: 0, spinKind: 0, draft: 0, qx: 0, qy: 0, qz: 0, qw: 1 })
 export interface Ent { id: number; type: number; owner: number; s: number; lat: number; h: number; aux: number }
 
 export function flagsOf(k: Kart, fin: boolean): number {
@@ -26,6 +26,7 @@ export function writeKart(d: DataView, o: number, k: Kart, lap: number, place: n
   d.setInt16(o + 27, c16(k.ux * 32767)); d.setInt16(o + 29, c16(k.uy * 32767)); d.setInt16(o + 31, c16(k.uz * 32767))
   d.setFloat32(o + 33, k.s); d.setInt8(o + 37, Math.round(Math.max(-1, Math.min(1, k.driftYaw)) * 120)); d.setInt8(o + 38, Math.round(k.steer * 120))
   d.setUint8(o + 39, k.trickId); d.setUint8(o + 40, k.boostKind); d.setUint8(o + 41, lap); d.setUint8(o + 42, place); d.setUint8(o + 43, item); d.setUint8(o + 44, c8(k.spinT * 100)); d.setUint8(o + 45, k.spinKind); d.setUint8(o + 46, c8(k.draft * 200))
+  d.setInt8(o + 47, Math.round(k.qx * 127)); d.setInt8(o + 48, Math.round(k.qy * 127)); d.setInt8(o + 49, Math.round(k.qz * 127))   // qw >= 0 se deduce
   return o + KART_BYTES
 }
 export function readKart(d: DataView, o: number, n: NetKart): number {
@@ -35,6 +36,7 @@ export function readKart(d: DataView, o: number, n: NetKart): number {
   n.ux = d.getInt16(o + 27) / 32767; n.uy = d.getInt16(o + 29) / 32767; n.uz = d.getInt16(o + 31) / 32767
   n.s = d.getFloat32(o + 33); n.driftYaw = d.getInt8(o + 37) / 120; n.steer = d.getInt8(o + 38) / 120
   n.trickId = d.getUint8(o + 39); n.boostKind = d.getUint8(o + 40); n.lap = d.getUint8(o + 41); n.place = d.getUint8(o + 42); n.item = d.getUint8(o + 43); n.spinT = d.getUint8(o + 44) / 100; n.spinKind = d.getUint8(o + 45); n.draft = d.getUint8(o + 46) / 200
+  n.qx = d.getInt8(o + 47) / 127; n.qy = d.getInt8(o + 48) / 127; n.qz = d.getInt8(o + 49) / 127; n.qw = Math.sqrt(Math.max(0, 1 - n.qx * n.qx - n.qy * n.qy - n.qz * n.qz))
   return o + KART_BYTES
 }
 export function writeEnt(d: DataView, o: number, e: Ent) { d.setUint16(o, e.id); d.setUint8(o + 2, e.type); d.setUint8(o + 3, e.owner); d.setFloat32(o + 4, e.s); d.setInt16(o + 8, c16(e.lat * 100)); d.setInt16(o + 10, c16(e.h * 100)); d.setUint8(o + 12, c8(e.aux * 20)); return o + ENT_BYTES }

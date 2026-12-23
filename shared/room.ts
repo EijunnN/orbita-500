@@ -105,7 +105,7 @@ export class Room {
     if (Math.abs(dp) > max) return
     if (this.phase === 'race') s.prog += dp
     k.x = n.x; k.y = n.y; k.z = n.z; k.vx = n.vx; k.vy = n.vy; k.vz = n.vz; k.dx = n.dx; k.dy = n.dy; k.dz = n.dz; k.ux = n.ux; k.uy = n.uy; k.uz = n.uz
-    s.prevS = k.s; k.s = this.tr.wrap(n.s); k.driftYaw = n.driftYaw; k.steer = n.steer; k.trickId = n.trickId; k.boostKind = n.boostKind; k.spinT = n.spinT; k.spinKind = n.spinKind; k.draft = n.draft
+    s.prevS = k.s; k.s = this.tr.wrap(n.s); k.driftYaw = n.driftYaw; k.steer = n.steer; k.trickId = n.trickId; k.boostKind = n.boostKind; k.spinT = n.spinT; k.spinKind = n.spinKind; k.draft = n.draft; k.qx = n.qx; k.qy = n.qy; k.qz = n.qz; k.qw = n.qw
     this.tr.at(k.s, this.f); const f = this.f; k.lat = (k.x - f.px) * f.rx + (k.y - f.py) * f.ry + (k.z - f.pz) * f.rz; k.h = (k.x - f.px) * f.ux + (k.y - f.py) * f.uy + (k.z - f.pz) * f.uz
     k.speed = k.vx * k.dx + k.vy * k.dy + k.vz * k.dz
     s.flags = n.flags; k.invT = n.flags & FL.INV ? 0.1 : 0
@@ -175,7 +175,7 @@ export class Room {
       if (!s.brain) { if (s.inv > 0) s.inv -= dt; if (s.shield > 0) s.shield -= dt; if (s.comet > 0) s.comet -= dt; continue }
       const k = s.kart, b = s.brain
       // goma elástica suave respecto al mejor humano
-      const base = statsOf(s.load).vmax * [0.945, 0.985, 1.015][this.diff] * (0.975 + b.skill * 0.03)
+      const base = statsOf(s.load).vmax * [0.83, 0.86, 0.885][this.diff] * (0.975 + b.skill * 0.03)
       const gap = lead > -1e8 ? clamp((lead - s.prog) / 160, -1, 1) : 0
       k.vmax = base * (1 + (gap > 0 ? gap * 0.07 : gap * [0.12, 0.085, 0.05][this.diff]))
       drive(k, b, this.tr, s.inp, this.karts, this.t, dt)
