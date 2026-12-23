@@ -6,7 +6,7 @@ import { PAGE } from './trailer/page.ts'
 import { DISP } from './trailer/disp.ts'
 import { JOBS, ORDEN, type Plano } from './trailer/guion.ts'
 const modo = (process.argv[2] ?? 'fotos') as 'fotos' | 'previa' | 'final', filtro = process.argv[3]?.split(',')
-const C = { fotos: { w: 960, h: 540, fps: 30, dpr: 1, sub: 1, q: 3, n: 4 }, previa: { w: 960, h: 540, fps: 30, dpr: 1, sub: 1, q: 3, n: 4 }, final: { w: 1920, h: 1080, fps: 60, dpr: 1.5, sub: 5, q: 3, n: 3 } }[modo]
+const C = { fotos: { w: 960, h: 540, fps: 30, dpr: 1, sub: 1, q: 3, n: 4 }, previa: { w: 960, h: 540, fps: 30, dpr: 1, sub: 1, q: 3, n: 4 }, final: { w: 1920, h: 1080, fps: 60, dpr: 1.5, sub: 8, q: 3, n: 2 } }[modo]
 const OUT = `.cap/trailer/${modo}/`; mkdirSync(OUT, { recursive: true })
 const BAR = 1.6, dur = (s: Plano) => s.c * BAR, ORIGEN = process.env.URL ?? 'http://localhost:5173'
 async function job(J: (typeof JOBS)[number]) {
@@ -20,6 +20,7 @@ async function job(J: (typeof JOBS)[number]) {
     await g.evaluate(`TR.init();TR.seed(${J.semilla ?? 7})`) }
     if (J.pista !== undefined) { await g.evaluate(`orbita.host.loadout=${JSON.stringify(J.yo ?? { char: 0, kart: 0, paint: 0 })};orbita.host.playerName='${J.nombre ?? 'Tú'}';orbita.host.startSolo({track:${J.pista},mode:'quick',difficulty:${J.dif ?? 0}})`); await w(`orbita.scene==='race'`); await g.evaluate(`orbita.race.demo=true;TR.seed(${J.semilla ?? 7})`) }
     if (J.prep) { await g.evaluate(J.prep); if (J.espera) await w(J.espera) }
+    await g.evaluate(`{const d=document.createElement('i');d.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;z-index:99;background:#000;opacity:.01';document.body.append(d);let k=0;const f=()=>{d.style.transform='translateX('+(k^=1)+'px)';requestAnimationFrame(f)};f()}`) // sin nada moviéndose, Chrome tarda un segundo en dar cada captura
     for (const s of pl) {
       if (s.desde) { const ok = await g.evaluate(`TR.skip(${JSON.stringify(s.desde)},${s.max ?? 70})`); if (!ok) { console.log('✗ no llegó', s.id, await g.evaluate(`orbita.race&&[orbita.race.t,orbita.race.me.s,orbita.race.phase]`)); continue } }
       if (s.ajuste) { await g.evaluate(s.ajuste); if (s.espera) await w(s.espera) }
