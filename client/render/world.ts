@@ -7,9 +7,12 @@ import { makeAtlas } from './atlas'
 import { Sky, type SkyDef } from './sky'
 import type { Mood } from './engine'
 import { s2l } from './shaders'
+import { type RuinaCol, RuinaVista } from './ruina'
 
 const lin = (h: string) => { const f = (i: number) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4 }; return new THREE.Vector3(f(1), f(3), f(5)) }
 export interface Theme { mood: Mood; sky: SkyDef; road: string[]; wet: number; water: string[]; pad: string[]; macro: boolean; crowd: string[]
+  /** masa interior de lo que se rompe y color de la brasa en los cortes */
+  ruina?: RuinaCol
   /** materiales propios de la pista, por nombre de `mat` en el .o5 (pueden sustituir a los comunes) */
   mats?(e: Engine, v: WorldView): Record<string, THREE.Material>
   /** añade objetos animados: v.group.add(...), v.update2.push((t, dt, cam) => ...), v.own(geo, mat) para que se liberen */
@@ -23,7 +26,7 @@ export class WorldView {
   private insts: { m: THREE.InstancedMesh; near: number; far: number; c: THREE.Vector3; r: number; cast: boolean }[] = []
   private rings: THREE.Mesh[] = []
   private disp: { dispose(): void }[] = []
-  boxes: THREE.InstancedMesh | null = null
+  boxes: THREE.InstancedMesh | null = null; ruina!: RuinaVista
   cheer = { value: 0 }
   update2: ((t: number, dt: number, cam: THREE.Vector3) => void)[] = []
   own(...d: { dispose(): void }[]) { this.disp.push(...d) }
@@ -40,7 +43,7 @@ export class WorldView {
       pad: e.shader(M.PAD_V, M.PAD_F, { uPC: { value: th.pad.map(lin) } }, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), grass: e.shader(M.GRASS_V, M.GRASS_F, { uGR: { value: e.q.tier >= 2 ? 95 : 60 } }, { side: THREE.DoubleSide }),
     }
     if (th.mats) Object.assign(mats, th.mats(e, this))
-    for (const k in mats) this.disp.push(mats[k])
+    for (const k in mats) this.disp.push(mats[k]); for (const k of ['water', 'fall', 'lava', 'colada', 'lejos']) if (mats[k]) mats[k].userData.eterno = true
     const protos = new Map<string, { part: string; geo: THREE.BufferGeometry; mat: string }[]>(), box = new THREE.Box3()
     for (const p of w.parts) {
       this.disp.push(p.geo)
@@ -55,7 +58,8 @@ export class WorldView {
     if (w.meta.crowd?.length) { if (e.q.tier) this.gente(w.meta.crowd); else this.crowd(w.meta.crowd) }
     if (w.meta.flags?.length) this.flags(w.meta.flags)
     if (w.meta.hoops?.length) this.hoops(w.meta.hoops)
-    th.extra?.(e, this, w); e.scene.add(this.group)
+    th.extra?.(e, this, w); e.scene.add(this.group); this.group.updateMatrixWorld(true)
+    this.ruina = new RuinaVista(e, this.group, tr, th.ruina ?? { dentro: [.34, .3, .27], brasa: [3., .72, .12] }, (...d) => this.own(...d))
   }
   /** malla completa / simplificada */
   private pairs: [THREE.Mesh, THREE.Mesh][] = []; private sp = new THREE.Sphere()
@@ -171,7 +175,7 @@ export class WorldView {
     const D = [45, 60, 85, 130][this.e.q.tier]; for (const [a, b] of this.pairs) { this.sp.copy(a.geometry.boundingSphere!).applyMatrix4(a.matrixWorld); const far = this.sp.center.distanceTo(cam) - this.sp.radius > D; a.visible = !far; b.visible = far }
     if (this.gn) this.repartir(this.e.cam); for (const k of this.crowds) { const far = k.c.distanceTo(cam) - k.r > 30; if (far) k.g.setDrawRange(k.n, k.t - k.n); else k.g.setDrawRange(0, k.n) }
     for (let i = 0; i < this.rings.length; i++) this.rings[i].rotateZ(dt * (i % 2 ? 0.35 : -0.35))
-    this.sky.update(dt); for (const f of this.update2) f(this.e.time, dt, cam)
+    this.ruina.update(this.raceT ?? 0, dt); this.sky.update(dt); for (const f of this.update2) f(this.e.time, dt, cam)
   }
   dispose() { this.e.scene.remove(this.group); this.e.skyScene.remove(this.sky.group); this.sky.dispose(); for (const d of this.disp) d.dispose(); for (const i of this.insts) i.m.dispose(); this.e.clearWorld() }
 }

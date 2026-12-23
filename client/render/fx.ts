@@ -187,6 +187,12 @@ export class Fx {
   }
   // ---------- sucesos ----------
   land(x: number, y: number, z: number, v: number, off: boolean) { const n = Math.round((6 + v * 16) * this.p.rate), g = off ? this.dust : this.smoke; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rnd(.2), s = 3 + v * 6 + rnd(1.4); this.p.emit(PT.PUFF, x + Math.cos(a) * .6, y + .12, z + Math.sin(a) * .6, Math.cos(a) * s, .8 + Math.random(), Math.sin(a) * s, .45 + Math.random() * .4, .5, 1.7 + v, g[0], g[1], g[2], .4, -1, 3.2, undefined, rnd(1.5)) } if (v > .45) this.p.emit(PT.RING, x, y + .1, z, 0, 1, 0, .38, .5, 3.4 + v * 2, 1.3, 1.15, .95, .55) }
+  /** polvo y cascotes finos de un derrumbe; los trozos grandes los pone render/ruina.ts */
+  derrumbe(x: number, y: number, z: number, r: number, k: number) {
+    const n = Math.round((8 + r * 5) * this.p.rate), g = this.smoke, up = k === 3 ? 2.4 : 4
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * r, c = Math.cos(a), s = Math.sin(a); this.p.emit(PT.PUFF, x + c * q, y + rnd(.4), z + s * q, c * (2 + q) * 1.3, 1 + Math.random() * up, s * (2 + q) * 1.3, .7 + Math.random() * .9, .9, 2.4 + r * .5, g[0] * .62, g[1] * .58, g[2] * .55, .5, -.6, 2.2, undefined, rnd(1)) }
+    for (let i = 0; i < n * 1.4; i++) { const a = Math.random() * 6.283, v = 5 + Math.random() * 11; this.p.emit(PT.SPARK, x + Math.cos(a) * r * .6, y + .3, z + Math.sin(a) * r * .6, Math.cos(a) * v, 4 + Math.random() * 12, Math.sin(a) * v, .5 + Math.random() * .6, .07, .02, 3.4, 1.25, .3, 1, 16, .6, undefined, 0, .04) }
+  }
   boom(x: number, y: number, z: number, col = [1.8, .62, .14], sc = 1) {
     const p = this.p, R = p.rate; for (let i = 0; i < 26 * R * sc; i++) { const a = Math.random() * 6.283, u = Math.random(), s = (3 + Math.random() * 9) * sc; p.emit(PT.FIRE, x + rnd(.4), y + rnd(.4), z + rnd(.4), Math.cos(a) * s * (1 - u * .5), u * s * .9 + 1, Math.sin(a) * s * (1 - u * .5), .35 + Math.random() * .4, .7 * sc, 2.3 * sc, col[0], col[1], col[2], .95, -3, 3.4, undefined, rnd(3)) }
     for (let i = 0; i < 12 * R; i++) { const a = Math.random() * 6.283; p.emit(PT.PUFF, x + rnd(.7), y + Math.random(), z + rnd(.7), Math.cos(a) * 3, 2 + Math.random() * 3, Math.sin(a) * 3, .9 + Math.random() * .7, .9, 3.2 * sc, .16, .14, .17, .55, -1.5, 1.8, undefined, rnd(1)) }

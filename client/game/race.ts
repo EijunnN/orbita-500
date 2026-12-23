@@ -9,13 +9,14 @@ import { loadRig, Racer } from '../render/racer'
 import { paintColors } from '../ui/paints'
 import { getTrack } from '../../shared/tracks'
 import { Track, type Frame } from '../../shared/track'
-import { addBoost, BASE_SPEED, BK, collide, DRIFT_T, DT, EV, hitKart, type Kart, makeKart, placeKart, stepKart, FLIP_W } from '../../shared/kart'
+import { addBoost, BASE_SPEED, BK, collide, DRIFT_T, DT, EV, golpeDe, hitKart, type Kart, makeKart, placeKart, stepKart, FLIP_W } from '../../shared/kart'
 import { drive, newBrain } from '../../shared/bot'
 import { type Ent, FL, KART_BYTES, MSG_STATE, type NetKart, newNet, readEnt, readKart, type SMsg, SNAP_HEAD, writeKart } from '../../shared/proto'
 import { hazards, pullTo, updateDraft } from '../../shared/room'
 import { CHARS, type HudEvent, type HudState, type Input, ITEM, ITEM_NAMES, type Mode, type Settings, type TowerRow } from '../../shared/types'
 import type { EngineVoice, GameAudio } from '../audio/contract'
 import type { Session } from './session'
+import type { Golpe } from '../../shared/ruina'
 
 const V = () => new THREE.Vector3(), cl = (v: number, a = 0, b = 1) => v < a ? a : v > b ? b : v, ez = (r: number, dt: number) => 1 - Math.exp(-r * dt), ss = (a: number, b: number, v: number) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 const TRICKS = ['Trompo aéreo', 'Mortal', 'Mortal cruzado', 'Tonel', 'Atrás cruzado', 'Mortal atrás', 'Atrás cruzado', 'Tonel', 'Mortal cruzado', 'Combo'], MULT = ['', '', 'Doble ', 'Triple ', 'Cuádruple ', 'Quíntuple ']
@@ -64,7 +65,7 @@ export class Race {
     { const g = new THREE.TorusGeometry(1, .06, 8, 64); g.rotateX(Math.PI / 2); this.pulseMesh = new THREE.Mesh(g, e.shader(`out vec3 n,p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`, `in vec3 n,p;layout(location=0) out vec4 o;uniform float uA;void main(){float w=1./gl_FragCoord.w;float f=abs(dot(normalize(n),normalize(cameraPosition-p)));o=vec4(vec3(2.6,.5,2.9)*uA*smoothstep(3.,20.,w)*(.12+f*f),0.);}`, { uA: { value: 1 } }, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })); this.pulseMesh.visible = false; this.pulseMesh.frustumCulled = false; e.scene.add(this.pulseMesh) }
     onP(.9)
     // calentamiento: compila todos los sombreadores antes de salir
-    this.introCam(0); this.visual(1 / 60, 0); this.w.update(1 / 60, e.cam.position); e.cam.updateMatrixWorld(); await Promise.all([e.warm(), this.w.sky.ready]); e.firstDraw(); e.render(1 / 60); onP(1); this.ready = true
+    this.introCam(0); this.visual(1 / 60, 0); this.w.update(1 / 60, e.cam.position); e.cam.updateMatrixWorld(); await Promise.all([e.warm(), this.w.sky.ready]); this.w.ruina.ensayo(); e.firstDraw(); this.w.ruina.reset(); e.render(1 / 60); onP(1); this.ready = true
   }
   dispose() { this.ev?.stop(); for (const r of this.rem) { r.ev?.stop(); r.r.dispose() } this.meR?.dispose(); this.ghost?.r.dispose(); this.fx?.dispose(); this.w?.dispose(); if (this.pulseMesh) this.o.e.scene.remove(this.pulseMesh); this.o.audio.finalLap(false); this.o.audio.ambience(0, 0) }
 
@@ -75,12 +76,18 @@ export class Race {
       case 'start': this.t = -m.inMs / 1000 + (A.ses.local ? 0 : A.ses.ping / 2000); this.phase = 'count'; break
       case 'item': this.item = m.item; this.itemN = m.count; if (m.roll > 0) { this.roll = m.roll; a.play('itembox') } break
       case 'box': { this.boxCd[m.i] = 2.6; this.fx.setBox(m.i, false); this.fx.boxPop(m.i); if (m.slot !== this.mySlot) this.at3('itembox', this.tr.boxes[m.i].x, this.tr.boxes[m.i].y, this.tr.boxes[m.i].z, .35); break }
+      case 'golpe': this.golpe(m.g); break
       case 'use': this.used(m.slot, m.item, m.back); break
       case 'hit': this.hit(m); break
       case 'boom': { this.tr.at(m.s, this.g); const g = this.g, x = g.px + g.rx * m.lat + g.ux * .8, y = g.py + g.ry * m.lat + g.uy * .8, z = g.pz + g.rz * m.lat + g.uz * .8; if (m.item === ITEM.COMETA) { this.fx.boom(x, y, z); this.at3('explosion', x, y, z, 1); this.shakeAt(x, y, z, 1.1) } else if (m.item === ITEM.PLASMA) { this.fx.boom(x, y, z, [.4, 1.6, .5], .55); this.at3('plasma_hit', x, y, z, .7) } else if (m.item === ITEM.SINGULARIDAD) { this.fx.boom(x, y, z, [1.3, .4, 2.2], 1.1); this.at3('explosion', x, y, z, .8); this.shakeAt(x, y, z, .7) } else { this.fx.boom(x, y, z, [1.9, 1.3, .6], .5); this.at3('disco_bounce', x, y, z, .7) } break }
       case 'lap': if (m.slot === this.mySlot) { const best = !this.bestLap || m.ms < this.bestLap; if (best) this.bestLap = m.ms; this.lap = m.lap; this.lapStart = this.t; if (m.lap < A.load.laps) { A.event({ t: 'lap', lap: m.lap + 1, ms: m.ms, best }); if (m.lap === A.load.laps - 1) { A.event({ t: 'finalLap' }); a.play('final_lap'); a.finalLap(true) } else a.play('lap') } } else { const r = this.rem.find(q => q.slot === m.slot); if (r) r.lap = m.lap } break
       case 'fin': if (m.slot === this.mySlot) { this.finPlace = m.place; this.phase = 'end'; A.event({ t: 'finish', place: m.place }); a.play(m.place <= 3 ? 'finish_win' : 'finish_lose'); a.voice(this.me.load.char, m.place <= 3 ? 'win' : 'lose'); a.finalLap(false); this.cheer = 1; const k = this.me; this.fx.confetti(k.x + k.dx * 6, k.y + 2, k.z + k.dz * 6, 90, 9) } else { const r = this.rem.find(q => q.slot === m.slot); if (r) r.fin = m.place } break
     }
+  }
+  /** la sala avisa de un destrozo */
+  private golpe(g: Golpe) {
+    const rot = this.w.ruina.golpe(g), n = rot.length; if (!n) { if (g.p > .3) this.at3('wall', g.x, g.y, g.z, .35); return }
+    this.fx.derrumbe(g.x, g.y, g.z, g.r, g.k); this.at3(n > 60 ? 'explosion' : 'land_hard', g.x, g.y, g.z, n > 60 ? .9 : .8); this.shakeAt(g.x, g.y, g.z, .35 + g.r * .16)
   }
   private used(slot: number, item: number, back: boolean) {
     const mine = slot === this.mySlot, k = this.me, a = this.o.audio, r = mine ? null : this.rem.find(q => q.slot === slot); if (!mine && !r) return; const x = mine ? k.x : r!.x, y = mine ? k.y : r!.y, z = mine ? k.z : r!.z; const snd = (n: any, v = 1) => mine ? a.play(n, { vol: v }) : this.at3(n, x, y, z, v)
@@ -111,7 +118,7 @@ export class Race {
 
   // ---------- sucesos locales ----------
   private on = (ev: number, k: Kart, a: number) => {
-    const A = this.o.audio, E = this.o.event, r = this.meR
+    const A = this.o.audio, E = this.o.event, r = this.meR, gp = this.phase === 'race' ? golpeDe(ev, k, a, this.t) : null; if (gp) this.o.ses.send({ c: 'golpe', x: gp.x, y: gp.y, z: gp.z, r: gp.r, p: gp.p, m: gp.m, k: gp.k })
     switch (ev) {
       case EV.HOP: A.play('hop', { vol: .7 }); r.hop(); break
       case EV.JUMP: break
@@ -141,12 +148,12 @@ export class Race {
   /** estado del paso anterior, para interpolar en pantallas de más de 60 Hz */
   private keep() { const k = this.me, p = this.p; p.x = k.x; p.y = k.y; p.z = k.z; p.dx = k.dx; p.dy = k.dy; p.dz = k.dz; p.ux = k.ux; p.uy = k.uy; p.uz = k.uz; p.yaw = k.driftYaw; p.q[0] = k.qx; p.q[1] = k.qy; p.q[2] = k.qz; p.q[3] = k.qw }
   private step(inp: Input) {
-    const k = this.me, tr = this.tr; this.keep()
+    const k = this.me, tr = this.tr, ru = this.w.ruina.ru; ru.t = this.t; this.keep()
     if (this.phase === 'count') { const g = this.t > -3.25 && inp.gas > .3; this.revHeld = g ? this.revHeld + DT : 0; this.rev = cl(this.rev + (g ? DT * .42 : -DT * .9)) }
-    let I = inp; if (k.cometT > 0 || this.phase === 'end' || this.demo) { drive(k, this.brain, tr, this.auto, [], this.t, DT); if (k.cometT > 0) this.auto.drift = false; I = this.auto; if (this.phase === 'end') { I.gas = .72 } }
+    let I = inp; if (k.cometT > 0 || this.phase === 'end' || this.demo) { drive(k, this.brain, tr, this.auto, [], this.t, DT, ru); if (k.cometT > 0) this.auto.drift = false; I = this.auto; if (this.phase === 'end') { I.gas = .72 } }
     for (const o of this.others) { const r = this.rem.find(q => q.slot === o.slot)!; o.s = r.s; o.lat = r.lat; o.speed = r.speed }
     updateDraft(k, this.others, tr, DT, this.on); pullTo(k, this.ents.slice(0, this.entN), tr, this.g); if (this.phase !== 'count') hazards(k, tr, this.t, this.on)
-    stepKart(k, I, tr, this.on, DT)
+    stepKart(k, I, tr, this.on, DT, ru)
     for (const r of this.rem) if (!(r.flags & FL.RESP)) collide(k, r.x, r.y, r.z, r.n.vx, r.n.vy, r.n.vz, 1, this.on)
     // tuercas
     for (let i = 0; i < tr.nuts.length; i++) { const c = this.nutCd[i]; if (c > 0) { this.nutCd[i] = c - DT; if (c - DT <= 0) this.fx.ntOn[i] = 1; continue } const b = tr.nuts[i], d = tr.delta(b.s, k.s); if (d > -1.6 && d < 1.6 && Math.abs(b.lat - k.lat) < 1.55 && k.h < 2.4 && k.fallT <= 0) { this.nutCd[i] = 6; this.fx.ntOn[i] = 0; this.fx.nutPop(i); if (k.nuts < 10) k.nuts++; this.o.audio.play('nut', { pitch: 1 + k.nuts * .035 }) } }

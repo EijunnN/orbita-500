@@ -2,7 +2,8 @@
 import { ITEM, type Input, type Loadout, CHARS, TRACKS } from './types'
 import { Track, type Frame, EDGE_OPEN } from './track'
 import { getTrack } from './tracks'
-import { type Kart, DT, addBoost, BK, collide, EV, gridSlot, hitKart, makeKart, placeKart, stepKart, statsOf } from './kart'
+import { type Golpe, golpe, Ruina } from './ruina'
+import { type Kart, DT, addBoost, BK, collide, EV, golpeDe, gridSlot, hitKart, makeKart, placeKart, stepKart, statsOf } from './kart'
 import { type Brain, drive, newBrain } from './bot'
 import { type CMsg, type Ent, FL, KART_BYTES, ENT_BYTES, MSG_SNAP, MSG_STATE, type NetKart, newNet, readKart, type ResRow, type SMsg, SNAP_HEAD, writeEnt, writeKart } from './proto'
 
@@ -15,11 +16,11 @@ interface Slot {
   kart: Kart; brain: Brain | null; inp: Input
   item: number; count: number; roll: number; useCd: number
   flags: number; lap: number; lapStart: number; best: number; fin: number; finPlace: number; place: number
-  prevS: number; prog: number; shield: number; comet: number; inv: number; total: number; lastSeen: number; lastT: number
+  prevS: number; prog: number; shield: number; comet: number; inv: number; total: number; lastSeen: number; lastT: number; golpeT: number; estela: number
 }
 export interface RoomOpts { code: string; isPublic?: boolean; track?: number; laps?: number; mode?: string; difficulty?: number; bots?: boolean; races?: number; solo?: boolean; snapEvery?: number; seed?: number }
 
-const newSlot = (): Slot => ({ used: false, conn: null, name: '', load: { char: 0, kart: 0, paint: 0 }, ready: false, loaded: false, ping: 0, joined: 0, kart: makeKart(0, { char: 0, kart: 0, paint: 0 }), brain: null, inp: { steer: 0, gas: 0, brake: 0, drift: false, item: false, itemBack: false, lookBack: false, flipX: 0, flipY: 0 }, item: 0, count: 0, roll: 0, useCd: 0, flags: 0, lap: 0, lapStart: 0, best: 0, fin: 0, finPlace: 0, place: 1, prevS: 0, prog: 0, shield: 0, comet: 0, inv: 0, total: 0, lastSeen: 0, lastT: 0 })
+const newSlot = (): Slot => ({ used: false, conn: null, name: '', load: { char: 0, kart: 0, paint: 0 }, ready: false, loaded: false, ping: 0, joined: 0, kart: makeKart(0, { char: 0, kart: 0, paint: 0 }), brain: null, inp: { steer: 0, gas: 0, brake: 0, drift: false, item: false, itemBack: false, lookBack: false, flipX: 0, flipY: 0 }, item: 0, count: 0, roll: 0, useCd: 0, flags: 0, lap: 0, lapStart: 0, best: 0, fin: 0, finPlace: 0, place: 1, prevS: 0, prog: 0, shield: 0, comet: 0, inv: 0, total: 0, lastSeen: 0, lastT: 0, golpeT: 0, estela: 0 })
 
 interface SEnt extends Ent { vs: number; vl: number; t: number; target: number; bounces: number; arm: number }
 const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v
@@ -29,6 +30,8 @@ export class Room {
   phase: 'lobby' | 'load' | 'count' | 'race' | 'results' = 'lobby'
   track = 0; laps = 3; mode: string; diff: number; bots: boolean; races: number; race = 0; solo: boolean; isPublic: boolean; code: string
   tr!: Track
+  /** lo que está roto ahora mismo */
+  ru = new Ruina()
   t = 0                       // reloj de carrera en s (negativo en la cuenta atrás)
   clock = 0
   private phaseT = 0; private snapN = 0; private snapEvery: number
@@ -86,6 +89,10 @@ export class Room {
       case 'track': if (i === this.hostSlot() && this.phase === 'lobby' && m.track >= 0 && m.track < TRACKS.length) { this.track = m.track | 0; this.lobby() } break
       case 'start': if (i === this.hostSlot() && this.phase === 'lobby') this.begin(); break
       case 'loaded': s.loaded = true; break
+      case 'golpe': { // el jugador ha chocado o ha caído fuerte: solo vale junto a su kart y con fuerza de kart
+        const k = s.kart, n = [m.x, m.y, m.z, m.r, m.p, m.m]; if (this.phase !== 'race' || s.brain || !n.every(v => typeof v === 'number' && isFinite(v)) || this.clock < s.golpeT || (m.x - k.x) ** 2 + (m.y - k.y) ** 2 + (m.z - k.z) ** 2 > 200) break
+        s.golpeT = this.clock + 0.12; this.golpea(golpe(m.x, m.y, m.z, clamp(m.r, 1, 3.4), clamp(m.p, 0, 2.5), this.t, { m: clamp(m.m, 0, 9), k: m.k === 3 ? 3 : 2 })); break
+      }
       case 'use': this.use(s, i, !!m.back); break
       case 'next': if (this.phase === 'results' && (this.solo || i === this.hostSlot())) this.next(); break
       case 'ping': this.send(s, { e: 'pong', t: m.t, now: this.t * 1000 }); break
@@ -115,7 +122,7 @@ export class Room {
   // ---------- fases ----------
   begin() {
     if (this.phase !== 'lobby' && this.phase !== 'results') return
-    this.phase = 'load'; this.phaseT = 0; this.tr = getTrack(this.track); this.ents.length = 0; this.pulses.length = 0; this.firstFin = -1; this.t = -99
+    this.phase = 'load'; this.phaseT = 0; this.tr = getTrack(this.track); this.ents.length = 0; this.pulses.length = 0; this.firstFin = -1; this.t = -99; this.ru.reset()
     this.boxCd = new Float32Array(this.tr.boxes.length)
     // rellena con bots
     if (this.bots) {
@@ -161,13 +168,17 @@ export class Room {
     }
     if (this.phase === 'results') { this.phaseT += dt; if (!this.solo && this.phaseT > 15) this.next(); return }
     // cuenta atrás / carrera
-    this.t += dt
+    this.t += dt; this.ru.t = this.t
     if (this.phase === 'count' && this.t >= 0) { this.phase = 'race'; for (const s of this.slots) if (s.used) { s.kart.locked = false; if (s.brain && this.rand() < s.brain.skill * 0.9) addBoost(s.kart, 0.7 + this.rand() * 0.5, 0.9, BK.START, noop) } }
     this.stepBots(dt); this.stepItems(dt); this.rank()
     if (this.phase === 'race') this.checkEnd()
     if (++this.snapN % this.snapEvery === 0) this.snapshot()
   }
 
+  /** rompe o agrieta una zona y lo cuenta a todos */
+  golpea(g: Golpe) { this.ru.golpear(g); this.cast({ e: 'golpe', g }) }
+  /** sucesos físicos de los bots que dejan huella en la pista */
+  private onBot = (ev: number, k: Kart, a: number) => { const g = this.phase === 'race' ? golpeDe(ev, k, a, this.t) : null; if (g) { const s = this.slots[k.slot]; if (this.clock >= s.golpeT) { s.golpeT = this.clock + 0.25; if (g.k === 3) g.p = Math.min(g.p, 0.6); this.golpea(g) } } }
   private stepBots(dt: number) {
     let lead = -1e9; for (const s of this.slots) if (s.used && !s.brain) lead = Math.max(lead, s.prog)
     for (let i = 0; i < MAX_KARTS; i++) {
@@ -178,10 +189,10 @@ export class Room {
       const base = statsOf(s.load).vmax * [0.83, 0.86, 0.885][this.diff] * (0.975 + b.skill * 0.03)
       const gap = lead > -1e8 ? clamp((lead - s.prog) / 160, -1, 1) : 0
       k.vmax = base * (1 + (gap > 0 ? gap * 0.07 : gap * [0.12, 0.085, 0.05][this.diff]))
-      drive(k, b, this.tr, s.inp, this.karts, this.t, dt)
+      drive(k, b, this.tr, s.inp, this.karts, this.t, dt, this.ru)
       if (k.cometT > 0) { s.inp.steer = clamp(s.inp.steer, -1, 1); s.inp.drift = false }
       updateDraft(k, this.karts, this.tr, dt, noop)
-      stepKart(k, s.inp, this.tr, noop, dt)
+      stepKart(k, s.inp, this.tr, this.onBot, dt, this.ru)
       for (const o of this.karts) if (o !== k) collide(k, o.x, o.y, o.z, o.vx, o.vy, o.vz, o.mass, noop)
       this.pull(k)
       hazards(k, this.tr, this.t, noop)
@@ -294,13 +305,16 @@ export class Room {
         if (d > -1.6 && d < 1.9 && Math.abs(b.lat - k.lat) < 1.75 && k.h < 2.6) { this.boxCd[i] = 2.6; this.cast({ e: 'box', i, slot: j }); if (!s.item) this.give(s) }
       }
       if (s.comet > 0) for (let q = 0; q < MAX_KARTS; q++) if (q !== j && this.slots[q].used) { const o = this.slots[q].kart; if (Math.abs(tr.delta(o.s, k.s)) < 2.6 && Math.abs(o.lat - k.lat) < 2.4) this.damage(q, j, ITEM.MODO_COMETA, 2) }
+      // el modo cometa va dejando la pista hecha trizas detrás
+      if (s.comet > 0 && this.phase === 'race' && k.h < 1.5 && (s.estela -= dt) <= 0) { s.estela = 0.13; const p = tr.point(k.s - 6.5, k.lat, -0.2); if (tr.solid[tr.idx(p.s)]) this.golpea(golpe(p.x, p.y, p.z, 2.3, 1.9, this.t, { d: 12, k: 2 })) }
     }
-    for (let q = this.pulses.length - 1; q >= 0; q--) { const p = this.pulses[q]; p.t -= dt; if (p.t <= 0) { this.pulses.splice(q, 1); const me = this.slots[p.by]; for (let j = 0; j < MAX_KARTS; j++) if (j !== p.by && this.slots[j].used && this.slots[j].prog > me.prog) this.damage(j, p.by, ITEM.PULSO, 3) } }
+    for (let q = this.pulses.length - 1; q >= 0; q--) { const p = this.pulses[q]; p.t -= dt; if (p.t <= 0) { this.pulses.splice(q, 1); const me = this.slots[p.by]; for (let j = 0; j < MAX_KARTS; j++) if (j !== p.by && this.slots[j].used && this.slots[j].prog > me.prog && this.damage(j, p.by, ITEM.PULSO, 3)) { const k = this.slots[j].kart; if (k.h < 2) this.golpea(golpe(k.x, k.y, k.z, 4.2, 0.85, this.t, { m: 0.92, k: 2 })) } } }
     for (let q = this.ents.length - 1; q >= 0; q--) {
       const e = this.ents[q]; e.t += dt; if (e.arm > 0) e.arm -= dt; let dead = false
       const i = tr.idx(e.s)
       if (e.type === ITEM.DISCO) {
         e.s = tr.wrap(e.s + e.vs * dt); e.lat += e.vl * dt; const L = tr.limL(i) - 0.7, R = tr.limR(i) - 0.7
+        if (tr.solid[i] && (e.lat < -L || e.lat > R)) { const sd = e.lat < 0 ? -1 : 1, w = tr.point(e.s, sd * ((sd < 0 ? L : R) + 0.95), 0.5); if (this.ru.hueco(w.x, w.y, w.z)) { this.ents.splice(q, 1); continue } if ((sd < 0 ? tr.EL : tr.ER)[i] !== EDGE_OPEN) this.golpea(golpe(w.x, w.y, w.z, 1.7, 0.7, this.t, { k: 3 })) }      // agrieta el muro en el que rebota; si ya no hay muro, se va
         if (tr.solid[i]) { if (e.lat < -L) { if (tr.EL[i] === EDGE_OPEN) dead = true; e.lat = -L; e.vl = Math.abs(e.vl) || 6; e.bounces++; e.aux = e.bounces } else if (e.lat > R) { if (tr.ER[i] === EDGE_OPEN) dead = true; e.lat = R; e.vl = -(Math.abs(e.vl) || 6); e.bounces++; e.aux = e.bounces } }
         if (e.t > 7 || e.bounces > 7) dead = true
       } else if (e.type === ITEM.COMETA) {
@@ -309,7 +323,7 @@ export class Room {
         if (e.t > 12) dead = true
       } else if (e.type === ITEM.PLASMA) { if (e.t > 45) dead = true }
       else if (e.type === ITEM.SINGULARIDAD) {
-        if (e.arm > 0) { e.s = tr.wrap(e.s + e.vs * dt); e.lat = clamp(e.lat + e.vl * dt, -tr.W[i] * 0.4, tr.W[i] * 0.4) } else { e.aux = 1; if (e.t > 5.4) dead = true }
+        if (e.arm > 0) { e.s = tr.wrap(e.s + e.vs * dt); e.lat = clamp(e.lat + e.vl * dt, -tr.W[i] * 0.4, tr.W[i] * 0.4) } else { if (!e.aux && tr.solid[i]) this.revienta(e, 4.8, 3, 1, 11); e.aux = 1; if (e.t > 5.4) dead = true }
       }
       // impactos
       if (!dead) for (let j = 0; j < MAX_KARTS; j++) {
@@ -321,12 +335,14 @@ export class Room {
         else if (e.type === ITEM.SINGULARIDAD && e.arm <= 0) { if (d * d + dl * dl < 5.5 && Math.abs(dh) < 3) this.damage(j, e.owner, e.type, 2) }
         if (dead) break
       }
+      if (dead && e.type === ITEM.COMETA) this.revienta(e, 4.9, 3, 0, 14); else if (dead && e.type === ITEM.PLASMA && e.t < 45) this.revienta(e, 3, 2.4, 0, 12); else if (dead && e.type === ITEM.DISCO && e.t < 7) this.revienta(e, 2, 1.5, 3, 12)
       if (dead) { this.ents.splice(q, 1); this.cast({ e: 'boom', s: e.s, lat: e.lat, item: e.type }) }
     }
     // discos contra plasma/discos
     for (const a of this.ents) if (a.type === ITEM.DISCO) for (const b of this.ents) if (b !== a && b.type === ITEM.PLASMA && Math.abs(tr.delta(a.s, b.s)) < 1.5 && Math.abs(a.lat - b.lat) < 1.3) { a.t = 99; b.t = 99 }
   }
 
+  private revienta(e: SEnt, r: number, p: number, k: number, d: number) { if (this.phase !== 'race' || !this.tr.solid[this.tr.idx(e.s)] || e.h > r) return; const q = this.tr.point(e.s, e.lat, Math.min(0.3, e.h * 0.3)); this.golpea(golpe(q.x, q.y, q.z, r, p, this.t, { k, d })) }
   private snapshot() {
     const d = this.dv; d.setUint8(0, MSG_SNAP); d.setUint8(1, this.phase === 'race' ? 1 : 0); d.setInt32(2, Math.round(this.t * 1000)); d.setUint8(6, this.karts.length); d.setUint8(7, this.ents.length); d.setUint8(8, this.laps)
     let o = SNAP_HEAD

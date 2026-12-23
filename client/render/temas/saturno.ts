@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Theme } from '../world'
 // Saturno: tarde dorada en la colonia
 export const saturno: Theme = {
+  ruina: { dentro: [.30,.25,.21], brasa: [3.,.72,.12] },
     mood: { sun: [-0.62, 0.56, 0.5], sunCol: [3.75, 3.05, 2.2], ambUp: [0.42, 0.62, 0.92], ambHor: [0.62, 0.56, 0.6], ambDn: [0.34, 0.24, 0.2], fog: [0.72, 0.62, 0.6], fogSun: [1.5, 0.95, 0.5], fogP: [0.00115, 0, 0.012, 0.62], env: 0.9, exp: 0.8, sat: 1.06, con: 0.22, lift: [0.004, 0.004, 0.018], gain: [1.0, 0.99, 0.97], bloom: 0.055, vig: 0.28 },
     sky: { zen: [0.012, 0.035, 0.13], mid: [0.07, 0.2, 0.42], hor: [0.95, 0.66, 0.48], nad: [0.16, 0.1, 0.24], neb: [[0.03, 0.05, 0.2], [0.5, 0.16, 0.34], [0.1, 0.38, 0.5], [0.95, 0.55, 0.3]], nebAmt: 0.4, nebScale: 1.9, sunSize: 0.0011, sunCol: [4.2, 3.2, 2.0], stars: 5200, clouds: { hi: .55, bank: .95, sea: 1, lit: [1.25, 1.0, .82], shade: [.4, .34, .5] },
       planets: [

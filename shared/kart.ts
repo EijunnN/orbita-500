@@ -1,6 +1,7 @@
 // Física arcade del kart. Pura, determinista, sin asignaciones por tick. La usan cliente (kart propio) y sala (bots).
 import { CHARS, KARTS, type Input, type Loadout } from './types'
 import { Track, type Frame, EDGE_WALL, SURF_ICE } from './track'
+import { type Golpe, golpe, type Ruina } from './ruina'
 
 export const DT = 1 / 60
 export const GRAV = 24
@@ -50,6 +51,8 @@ export interface Kart {
   vmax: number; acc: number; turn: number; mass: number
   padCd: number; wrongT: number
   pullX: number; pullY: number; pullZ: number
+  firmeT: number                              // recién reaparecido: los agujeros lo sostienen
+  fuera: boolean                              // salió por un muro roto: los muros ya no lo retienen
 }
 
 export function statsOf(l: Loadout) {
@@ -70,7 +73,7 @@ export function makeKart(slot: number, load: Loadout): Kart {
     ground: true, air: 0, airPeak: 0, steer: 0, drift: 0, driftT: 0, driftLv: 0, driftYaw: 0, boostT: 0, boostPow: 0, boostKind: 0,
     trick: 0, trickT: 0, trickId: 0, spinT: 0, spinKind: 0, invT: 0, shrinkT: 0, shield: 0, cometT: 0, nuts: 0, fallT: 0, respT: 0, draft: 0,
     locked: true, hopBuf: 0, driftHeld: false, flipBuf: 0, flipX: 0, flipY: 0, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0, flA: 0, speed: 0, scrape: 0, scrapeSide: 0, offroad: false,
-    vmax: st.vmax, acc: st.acc, turn: st.turn, mass: st.mass, padCd: 0, wrongT: 0, pullX: 0, pullY: 0, pullZ: 0,
+    vmax: st.vmax, acc: st.acc, turn: st.turn, mass: st.mass, padCd: 0, wrongT: 0, pullX: 0, pullY: 0, pullZ: 0, fuera: false, firmeT: 0,
   }
 }
 
@@ -106,7 +109,7 @@ export function hitKart(k: Kart, kind: number, on: Listener): boolean {
 export type Listener = (ev: number, k: Kart, a: number) => void
 const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v
 
-export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) {
+export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT, ru?: Ruina) {
   // temporizadores
   if (k.invT > 0) k.invT -= dt; if (k.shrinkT > 0) k.shrinkT -= dt; if (k.shield > 0) k.shield -= dt; if (k.padCd > 0) k.padCd -= dt
   if (k.cometT > 0) k.cometT -= dt
@@ -120,6 +123,7 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
     return
   }
   const spin = k.spinT > 0; if (spin) k.spinT -= dt
+  if (k.firmeT > 0) k.firmeT -= dt
   const comet = k.cometT > 0
 
   const ns = tr.project(k.x, k.y, k.z, k.s), ds = tr.delta(k.s, ns); k.prog += ds; k.s = ns
@@ -128,7 +132,16 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
   let lat = ox * f.rx + oy * f.ry + oz * f.rz, hc = ox * f.ux + oy * f.uy + oz * f.uz
   const solid = tr.solid[i] === 1, surf = tr.surf[i]
   const limL = tr.limL(i) - 0.95, limR = tr.limR(i) - 0.95
-  const openL = !solid || tr.EL[i] !== EDGE_WALL, openR = !solid || tr.ER[i] !== EDGE_WALL
+  let openL = !solid || tr.EL[i] !== EDGE_WALL, openR = !solid || tr.ER[i] !== EDGE_WALL, hoyo = false
+  const roto = !!ru && ru.cerca(k.x, k.y, k.z, 3.5)                       // hay destrozos al lado
+  if (roto && solid) {
+    const pt = (la: number, h: number) => ru!.hueco(f.px + f.rx * la + f.ux * h, f.py + f.ry * la + f.uy * h, f.pz + f.rz * la + f.uz * h)
+    hoyo = pt(lat, tr.surfH(ns, lat) - 0.06)
+    if (k.firmeT > 0 && k.fallT <= 0) hoyo = false
+    if (hc < 2.6 && lat < -limL && !openL && pt(-limL - 1.15, 0.5)) openL = k.fuera = true
+    if (hc < 2.6 && lat > limR && !openR && pt(limR + 1.15, 0.5)) openR = k.fuera = true
+  }
+  if (k.fuera) { if (lat > -limL && lat < limR) k.fuera = false; else openL = openR = true }
   k.scrape *= 0.8
 
   // muros
@@ -192,8 +205,10 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
   k.h = h
   let grounded = false
   const vn0 = k.vx * f.ux + k.vy * f.uy + k.vz * f.uz
-  if (solid && inside) {
-    if (h <= 0.02 && h > -3.5) grounded = true
+  if (solid && inside && !hoyo && !(roto && k.fallT > 0)) {
+    if (roto && !k.ground && h < -1.2 && h > -3.5 && k.air > 0.15) {        // no llegó al otro lado del agujero: da contra el canto y cae
+      const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz, b = vf * 1.25; k.vx -= f.fx * b; k.vy -= f.fy * b; k.vz -= f.fz * b; k.fallT = 0.0001; on(EV.WALL, k, 7); on(EV.FALL, k, 0)
+    } else if (h <= 0.02 && h > -3.5) grounded = true
     else if (k.ground && h > 0 && h < 0.42 && k.hopBuf <= 0) grounded = true  // pegado en cambios de rasante
   }
   // normal con pendiente de rampa
@@ -223,7 +238,7 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
     }
     k.ground = true; k.air = 0; settle(k, dt, true)
     // posar sobre la superficie
-    k.x -= f.ux * h; k.y -= f.uy * h; k.z -= f.uz * h
+    { const b = roto && h < -0.12 ? h * 0.34 : h; k.x -= f.ux * b; k.y -= f.uy * b; k.z -= f.uz * b }
     const vn = k.vx * nx + k.vy * ny + k.vz * nz; k.vx -= nx * vn; k.vy -= ny * vn; k.vz -= nz * vn
     const e = 1 - Math.exp(-dt * 16); k.ux += (nx - k.ux) * e; k.uy += (ny - k.uy) * e; k.uz += (nz - k.uz) * e; normU(k)
     // rumbo en el plano
@@ -321,8 +336,8 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
     k.driftYaw *= Math.exp(-dt * 3)
     k.speed = k.vx * k.dx + k.vy * k.dy + k.vz * k.dz
     // caída
-    if (hc < -9 || (hc < -2.5 && solid && !inside)) { if (k.fallT <= 0) { k.fallT = 0.0001; on(EV.FALL, k, 0) } }
-    if (k.fallT > 0) { k.fallT += dt; if (k.fallT > 0.95 || hc < -60) respawn(k, tr, on) }
+    if (hc < -9 || (hc < -2.5 && solid && !inside) || (hc < -2.6 && hoyo)) { if (k.fallT <= 0) { k.fallT = 0.0001; on(EV.FALL, k, 0) } }
+    if (k.fallT > 0) { k.fallT += dt; if (k.fallT > 0.95 || hc < -60) respawn(k, tr, on, ru) }
   }
   // singularidad
   if (k.pullX || k.pullY || k.pullZ) { k.vx += k.pullX * dt; k.vy += k.pullY * dt; k.vz += k.pullZ * dt; k.pullX = k.pullY = k.pullZ = 0 }
@@ -332,12 +347,20 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
   // tuercas del circuito: las recoge quien llama (depende de su estado local)
 }
 
-export function respawn(k: Kart, tr: Track, on: Listener) {
+export function respawn(k: Kart, tr: Track, on: Listener, ru?: Ruina) {
   // retrocede a suelo firme fuera de rampas y huecos
-  let s = k.s; for (let n = 0; n < 400; n++) { const i = tr.idx(s), j = tr.idx(s + 10); if (tr.solid[i] && tr.solid[j] && (tr.def.free || Math.abs(tr.U[i * 3 + 1]) > 0.55) && !nearGap(tr, s)) break; s -= 2 }
+  let s = k.s; for (let n = 0; n < 400; n++) { const i = tr.idx(s), j = tr.idx(s + 10); if (tr.solid[i] && tr.solid[j] && (tr.def.free || Math.abs(tr.U[i * 3 + 1]) > 0.55) && !nearGap(tr, s)) { if (!ru?.zonas.length) break; const l = clamp(k.lat, -3, 3), c = [l, 0, -4.5, 4.5].find(q => firme(tr, ru, s, q)); if (c !== undefined) { k.lat = c; break } } s -= 2 }
   const d = tr.delta(k.s, s); k.prog += d; k.s = tr.wrap(s); k.lat = clamp(k.lat, -3, 3)
-  k.fallT = 0; k.respT = 1.15; k.boostT = 0; k.drift = 0; k.driftT = 0; k.driftLv = 0; k.spinT = 0; k.trick = 0; k.trickId = 0; k.flA = 0; k.qx = k.qy = k.qz = k.wx = k.wy = k.wz = 0; k.qw = 1; k.nuts = Math.max(0, k.nuts - 2)
+  k.fallT = 0; k.respT = 1.15; k.fuera = false; k.firmeT = 2.4; k.boostT = 0; k.drift = 0; k.driftT = 0; k.driftLv = 0; k.spinT = 0; k.trick = 0; k.trickId = 0; k.flA = 0; k.qx = k.qy = k.qz = k.wx = k.wy = k.wz = 0; k.qw = 1; k.nuts = Math.max(0, k.nuts - 2)
   on(EV.RESPAWN, k, 0)
+}
+/** ¿hay calzada entera aquí y en los metros siguientes? */
+function firme(tr: Track, ru: Ruina, s: number, lat: number) { for (let d = -1; d < 13; d += 2) { tr.at(s + d, f); const h = tr.surfH(s + d, lat) - 0.06; if (ru.hueco(f.px + f.rx * lat + f.ux * h, f.py + f.ry * lat + f.uy * h, f.pz + f.rz * lat + f.uz * h)) return false } return true }
+/** destrozo que hace un kart por sí mismo: reventar un muro de un golpe fuerte o agrietar el suelo al caer de muy alto */
+export function golpeDe(ev: number, k: Kart, a: number, t: number): Golpe | null {
+  if (ev === EV.WALL && a > 8 && k.h < 2.2) { const rx = k.dy * k.uz - k.dz * k.uy, ry = k.dz * k.ux - k.dx * k.uz, rz = k.dx * k.uy - k.dy * k.ux, d = 1.25 * (k.scrapeSide || 1); return golpe(k.x + rx * d + k.ux * 0.45, k.y + ry * d + k.uy * 0.45, k.z + rz * d + k.uz * 0.45, 1.8 + Math.min(0.8, (a - 8) * 0.07), a / 18, t, { k: 3 }) }
+  if (ev === EV.LAND && a > 0.95 && k.air > 1) return golpe(k.x, k.y, k.z, 3.1, 0.55, t, { m: 0.9, k: 2 })
+  return null
 }
 function nearGap(tr: Track, s: number) { for (const g of tr.gaps) { const d = tr.delta(s, g.s0); if (d > -2 && d < 46) return true; const e = tr.delta(g.s0, s); if (e >= 0 && e < g.s1 - g.s0 + 2) return true } return false }
 

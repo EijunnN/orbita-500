@@ -1,13 +1,14 @@
 import type { Input } from './types'
 import type { Kart } from './kart'
 import { Track, type Frame } from './track'
+import type { Ruina } from './ruina'
 const f: Frame = Track.frame()
 export interface Brain { skill: number; laneOff: number; laneT: number; itemT: number; driftOn: boolean; phase: number; stuck: number }
 export const newBrain = (skill: number, seed: number): Brain => ({ skill, laneOff: ((seed * 7919) % 100) / 100 * 5 - 2.5, laneT: 1 + seed % 3, itemT: 2, driftOn: false, phase: seed * 1.7, stuck: 0 })
 const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v
 
 /** Conduce un kart hacia la línea de carrera. `avoid`: otros karts (esquiva suave). `rubber`: -1..1 ventaja. */
-export function drive(k: Kart, b: Brain, tr: Track, inp: Input, others: Kart[], t: number, dt: number) {
+export function drive(k: Kart, b: Brain, tr: Track, inp: Input, others: Kart[], t: number, dt: number, ru?: Ruina) {
   b.laneT -= dt; if (b.laneT <= 0) { b.laneT = 1.6 + ((Math.sin(t * 3.1 + b.phase * 9) + 1) * 1.6); b.laneOff = Math.sin(t * 1.3 + b.phase * 5) * 4 * (1.15 - b.skill) + Math.sin(b.phase * 3) * 1.4 }
   const look = clamp(9 + k.speed * 0.42, 10, 30), s = k.s + look, i = tr.idx(s)
   let lane = tr.line[i] + b.laneOff
@@ -17,6 +18,13 @@ export function drive(k: Kart, b: Brain, tr: Track, inp: Input, others: Kart[], 
   for (const h of tr.hazards) { const d = tr.delta(k.s, h.s); if (d > 0 && d < 34) { const hl = tr.hazardLat(h, t + d / 40); if (Math.abs(hl - lane) < h.r + 1.8) lane = hl + (lane > hl ? 1 : -1) * (h.r + 2.4) } }
   for (const o of others) { if (o === k) continue; const d = tr.delta(k.s, o.s); if (d > 0.5 && d < 9 && Math.abs(o.lat - k.lat) < 2.1 && o.speed < k.speed + 1.5) lane += (k.lat >= o.lat ? 1 : -1) * 2.8 }
   const hw = tr.W[i] * 0.5 - 1.5; lane = clamp(lane, -hw, hw)
+  // agujeros: busca el carril entero más cercano; si no lo hay, salta
+  let salta = false
+  if (ru?.zonas.length && ru.cerca(k.x + k.dx * 22, k.y + k.dy * 22, k.z + k.dz * 22, 26)) {
+    const ve = (la: number) => { for (let d = 3; d < 38; d += 2.4) { const a = k.lat + (la - k.lat) * Math.min(1, d / 20); tr.at(k.s + d, f); const h = tr.surfH(k.s + d, a) - 0.06; if (tr.solid[tr.idx(k.s + d)]) for (const e of [-0.8, 0.8]) if (ru.hueco(f.px + f.rx * (a + e) + f.ux * h, f.py + f.ry * (a + e) + f.uy * h, f.pz + f.rz * (a + e) + f.uz * h)) return d } return 99 }
+    let mejor = ve(lane) - 0.01, la = lane; if (mejor < 90) for (const o of [2.4, -2.4, 4.8, -4.8, 7.2, -7.2, 9.6, -9.6, 12, -12]) { const l = lane + o; if (Math.abs(l) > hw + 0.4) continue; const d = ve(l) - Math.abs(o) * 0.35; if (d > mejor + 1) { mejor = d; la = l } if (d > 80) break }
+    lane = la; salta = mejor < 7 && k.speed > 18
+  }
   tr.at(s, f)
   const tx = f.px + f.rx * lane - k.x, ty = f.py + f.ry * lane - k.y, tz = f.pz + f.rz * lane - k.z
   // derecha del kart = d x u
@@ -35,6 +43,7 @@ export function drive(k: Kart, b: Brain, tr: Track, inp: Input, others: Kart[], 
     if (b.driftOn && !k.drift) inp.steer = -Math.sign(kk) * Math.max(0.5, Math.abs(inp.steer))
   }
   inp.drift = b.driftOn
+  if (salta && k.ground && !k.drift && !k.driftHeld) { inp.drift = true; inp.steer *= 0.3 }
   // en el aire: mantiene el giro mientras hay altura, cambia de dirección cada vuelta más o menos y suelta con tiempo de caer derecho
   if (!k.ground && k.drift === 0 && b.skill > 0.3 && k.air > 0.12 && !b.driftOn) {
     const over = !tr.solid[tr.idx(k.s)], q = Math.sin(Math.floor((t + b.phase) * 1.7) * 91.7 + b.phase * 37) * 4375.85, a = Math.floor((q - Math.floor(q)) * 8) * Math.PI / 4

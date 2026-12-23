@@ -1,5 +1,6 @@
 // Protocolo binario compacto para estados; los sucesos van en JSON.
 import type { Kart } from './kart'
+import type { Golpe } from './ruina'
 export const MSG_STATE = 1, MSG_SNAP = 2
 export const KART_BYTES = 50, ENT_BYTES = 14, SNAP_HEAD = 9
 export const FL = { GROUND: 1, DR_R: 2, DR_L: 4, LV1: 8, LV2: 16, BOOST: 32, SHIELD: 64, COMET: 128, SHRINK: 256, RESP: 512, FIN: 1024, TR1: 2048, TR2: 4096, INV: 8192, BRAKE: 16384, OFF: 32768 } as const
@@ -52,6 +53,7 @@ export type SMsg =
   | { e: 'box'; i: number; slot: number }
   | { e: 'use'; slot: number; item: number; back: boolean }
   | { e: 'hit'; slot: number; by: number; item: number; kind: number; blocked: boolean }
+  | { e: 'golpe'; g: Golpe }
   | { e: 'boom'; s: number; lat: number; item: number }
   | { e: 'lap'; slot: number; lap: number; ms: number }
   | { e: 'fin'; slot: number; place: number; ms: number }
@@ -62,4 +64,4 @@ export interface ResRow { slot: number; name: string; char: number; ms: number; 
 export type CMsg =
   | { c: 'loadout'; load: { char: number; kart: number; paint: number } } | { c: 'name'; name: string }
   | { c: 'ready'; r: boolean } | { c: 'track'; track: number } | { c: 'start' } | { c: 'loaded' }
-  | { c: 'use'; back: boolean } | { c: 'next' } | { c: 'ping'; t: number }
+  | { c: 'use'; back: boolean } | { c: 'golpe'; x: number; y: number; z: number; r: number; p: number; m: number; k: number } | { c: 'next' } | { c: 'ping'; t: number }

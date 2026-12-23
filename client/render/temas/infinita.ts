@@ -142,6 +142,7 @@ void main(){vec3 d=uEj*normalize(vD);float th=acos(clamp(d.z,-1.,1.)),r=log(tan(
   o=vec4(c*.8,1.);}`
 
 export const infinita: Theme = {
+  ruina: { dentro: [.30,.27,.44], brasa: [1.5,1.1,3.4] },
   mood: NEGRO,
   sky: { zen: [.004, .005, .016], mid: [.008, .01, .03], hor: [.016, .012, .04], nad: [.004, .004, .012], neb: [[.02, .05, .2], [.32, .07, .3], [.04, .28, .38], [.75, .34, .16]], nebAmt: .3, nebScale: 1.35, sunSize: .0001, sunCol: [0, 0, 0], stars: 6500, planets: [] },
   road: ['#101018', '#08080c', '#FFB01F', '#F4EFE2', '#7DE8FF', '#C8A0FF'], wet: 0, water: ['#fff', '#fff', '#fff', '#fff'].map(() => '#FFFFFF'), pad: ['#FF8A1F', '#FFF2C0'], macro: false, crowd: [],

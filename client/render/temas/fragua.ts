@@ -149,6 +149,7 @@ const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribu
 const inst = (g: THREE.InstancedBufferGeometry, a: Record<string, [number[], number]>) => { let n = 0; for (const k in a) { g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(a[k][0]), a[k][1])); n = a[k][0].length / a[k][1] } g.instanceCount = n; return g }
 
 export const fragua: Theme = {
+  ruina: { dentro: [.13,.09,.08], brasa: [4.,.95,.10] },
   mood: { sun: [0.3, 0.5, 0.82], sunCol: [4.3, 3.15, 1.95], ambUp: [0.36, 0.27, 0.52], ambHor: [0.5, 0.31, 0.36], ambDn: [0.72, 0.25, 0.11], fog: [0.52, 0.25, 0.15], fogSun: [1.35, 0.72, 0.26], fogP: [0.00125, -12, 0.014, 0.88], env: 0.85, exp: 0.9, sat: 1.12, con: 0.24, lift: [0.012, 0.002, 0.022], gain: [1, 0.985, 0.96], bloom: 0.06, vig: 0.3 },
   sky: { zen: [0.055, 0.022, 0.075], mid: [0.36, 0.15, 0.09], hor: [0.74, 0.37, 0.16], nad: [0.4, 0.1, 0.05], neb: [[0.2, 0.05, 0.12], [0.6, 0.24, 0.05], [0.42, 0.1, 0.14], [0.9, 0.5, 0.12]], nebAmt: 0.4, nebScale: 1.1, sunSize: 0.0007, sunCol: [4.4, 3.2, 1.9], stars: 900,
     clouds: { hi: 0.55, bank: 0.72, sea: 0, lit: [0.98, 0.6, 0.25], shade: [0.26, 0.11, 0.15] },
