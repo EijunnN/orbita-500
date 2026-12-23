@@ -1,4 +1,4 @@
-# Se une a la red del Caddy que ya sirve los demás proyectos del VPS.
+# Se une a la red de Docker del proxy inverso (RED_WEB).
 name: orbita
 services:
   orbita:
@@ -16,4 +16,4 @@ services:
     security_opt: ["no-new-privileges:true"]
     logging: { driver: json-file, options: { max-size: 5m, max-file: "3" } }
 volumes: { datos: {} }
-networks: { web: { name: estrato_default, external: true } }
+networks: { web: { name: "${RED_WEB:-web}", external: true } }

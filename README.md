@@ -32,4 +32,4 @@ PORT=3000 bun server/index.ts   # servidor de verdad (sirve dist/ y /ws)
 
 ## Despliegue
 
-`bash tools/deploy.sh` empaqueta, compila en el servidor un ejecutable de Bun con código nativo previo y reinicia el contenedor `orbita` detrás de Caddy.
+`bash tools/deploy.sh` empaqueta, compila en el servidor un ejecutable de Bun con código nativo previo y reinicia el contenedor `orbita` detrás de Caddy. El servidor se indica en `deploy.local` (`SERVIDOR=usuario@host` y `RED_WEB=red-del-proxy`), que no se sube a Git.
