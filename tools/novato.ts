@@ -4,7 +4,7 @@ import { makeKart, placeKart, stepKart, EV, DT } from '../shared/kart'
 import { Track } from '../shared/track'
 for (const drift of [false, true]) for (const q of [0, 1, 2, 3]) {
   const tr = getTrack(q), k = makeKart(0, { char: 0, kart: 0, paint: 0 }); placeKart(k, tr, 0, 0); k.locked = false
-  const inp = { steer: 0, gas: 1, brake: 0, drift: false, item: false, itemBack: false, lookBack: false }, f = Track.frame(), lag: number[] = [], dl: boolean[] = []
+  const inp = { steer: 0, gas: 1, brake: 0, drift: false, item: false, itemBack: false, lookBack: false, flipX: 0, flipY: 0 }, f = Track.frame(), lag: number[] = [], dl: boolean[] = []
   let falls: number[] = [], walls: number[] = [], laps: number[] = [], t = 0, lap = 0, key = 0, wt = 0, dr = false
   const on = (e: number) => { if (e === EV.FALL) falls.push(k.s | 0); if (e === EV.WALL) walls.push(k.s | 0) }
   while (t < 240 && lap < 3) {

@@ -5,7 +5,7 @@ export interface Trabajo { id: string; pista?: number; semilla?: number; dif?: n
 const usa = (id: number, o: { atras?: boolean; quien?: string } = {}) => `(()=>{const R=orbita.ses.room,s=R.slots.find(s=>${o.quien ?? 's.conn'});s.item=${id};s.count=1;s.roll=0;s.useCd=0;R.use(s,R.slots.indexOf(s),${!!o.atras})})()`
 /** el jugador pasa por la abscisa s (de cualquier vuelta) */
 const llega = (s: number) => `r.phase==='race'&&Math.abs(r.tr.delta(${s},k.s))<1.2`
-const giro = (n: number) => `r.phase==='race'&&!k.ground&&(k.trickId>>3)>=${n}`
+const giro = (n: number) => `r.phase==='race'&&!k.ground&&(k.trickId>>4)>=${n}`
 const PIL = [['Kiro', 'Ajolote de pruebas', '08', '#FF7DA8'], ['Inti', 'Llama de altos vuelos', '17', '#FFB01F'], ['Tuerca', 'Televisor con licencia', '55', '#8FE0C2'], ['Rexa', 'Brazos cortos, pie pesado', '66', '#8BE06A'], ['Pulpa', 'Ocho manos al volante', '88', '#B98CFF'], ['Bongo', 'Gorila en órbita', '99', '#7C97FF'], ['Nébula', 'Siete vidas, una marcha', '21', '#FFE14A'], ['Pip', 'Recién salido del cascarón', '03', '#FFE14A']]
 export const JOBS: Trabajo[] = [
   { id: 'saturno', pista: 0, semilla: 11, dif: 0, yo: { char: 0, kart: 0, paint: 0 }, planos: [

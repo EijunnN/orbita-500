@@ -24,7 +24,7 @@ export function drive(k: Kart, b: Brain, tr: Track, inp: Input, others: Kart[], 
   const a = Math.atan2(tx * rx + ty * ry + tz * rz, tx * k.dx + ty * k.dy + tz * k.dz)
   // curvatura próxima
   let kk = 0; for (let q = 4; q <= 40; q += 6) kk += tr.K[tr.idx(k.s + q)]; kk /= 7
-  inp.gas = 1; inp.brake = 0; inp.item = false; inp.itemBack = false; inp.lookBack = false
+  inp.gas = 1; inp.brake = 0; inp.item = false; inp.itemBack = false; inp.lookBack = false; inp.flipX = inp.flipY = 0
   inp.steer = clamp(a * 3.1, -1, 1)
   // derrape
   const want = Math.abs(kk) > 0.0085 && k.speed > 22
@@ -35,7 +35,7 @@ export function drive(k: Kart, b: Brain, tr: Track, inp: Input, others: Kart[], 
     if (b.driftOn && !k.drift) inp.steer = -Math.sign(kk) * Math.max(0.5, Math.abs(inp.steer))
   }
   inp.drift = b.driftOn
-  if (!k.ground && k.air > 0.12 && k.drift === 0 && b.skill > 0.3 && (k.trick === 0 || (k.trickT > 0.72 + (1 - b.skill) * 0.5 && k.h > 3))) { inp.drift = !k.driftHeld && (k.h > 1.2 || !tr.solid[tr.idx(k.s)]); if (inp.drift) { const q = Math.sin(t * 7.7 + b.phase * 3); inp.steer = q > 0.4 ? 0.6 : q < -0.4 ? -0.6 : 0 } }
+  if (!k.ground && k.air > 0.12 && k.drift === 0 && b.skill > 0.3 && (k.trick === 0 || (k.trickT > 0.72 + (1 - b.skill) * 0.5 && k.h > 3))) { inp.drift = !k.driftHeld && (k.h > 1.2 || !tr.solid[tr.idx(k.s)]); if (inp.drift) { const q = Math.sin(t * 91.7 + b.phase * 37) * 4375.85, a = Math.floor((q - Math.floor(q)) * 8) * Math.PI / 4; inp.flipX = Math.round(Math.sin(a)); inp.flipY = Math.round(Math.cos(a)) } }
   if (k.speed > 30 && Math.abs(a) > 0.75) inp.brake = 0.5
   if (k.speed < 3 && !k.locked && k.respT <= 0 && k.spinT <= 0) b.stuck += dt; else b.stuck = 0
 }

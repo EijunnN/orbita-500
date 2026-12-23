@@ -539,6 +539,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .wh-k::before{content:"";position:absolute;inset:0;background:var(--cream);transform:var(--k);z-index:-1;box-shadow:0 0 0 .07rem var(--ink)}
 .wh.on .wh-k::before{background:var(--mango)}
 .wh-k svg{width:.42rem;height:.5rem}
+.wh-v{position:absolute;left:-.25rem;top:-1.38rem;width:.5rem;height:2.76rem;display:flex;flex-direction:column;justify-content:space-between;opacity:0;color:var(--cream);filter:drop-shadow(0 .04rem 0 var(--ink))}.wh.on .wh-v{opacity:.85}.wh-v svg{width:.5rem;height:.5rem}
 .tc button{position:absolute;padding:0;border-radius:50%;background:var(--ink);box-shadow:0 0 0 .07rem var(--ink),inset 0 0 0 .06rem var(--cream);transition:scale .12s}
 .tc button::before{content:"";position:absolute;inset:-.16rem;border-radius:50%}
 .tc button.dn{scale:.92}

@@ -41,7 +41,7 @@ export const phone = () => svg('112 16 636 298', `
   <circle cx="562" cy="196" r="34" fill="${COBALT}" stroke="${INK}" stroke-width="7"/><path d="M562 180V208M552 200L562 212L572 200" stroke="${CREAM}" stroke-width="6" fill="none"/>
   <circle cx="548" cy="262" r="19" fill="#D9C6A3" stroke="${INK}" stroke-width="6"/>
   <path d="M690 58H706V78H690Z" fill="${INK}"/>
-  ${lab(262, 246, 'Desliza para girar', TEAL, 'middle', CREAM, 24)}
+  ${lab(262, 246, 'Gira y apunta el truco', TEAL, 'middle', CREAM, 24)}
   ${lab(712, 124, 'Derrape y truco', RED, 'end', CREAM, 24)}${lab(518, 172, 'Objeto', COBALT, 'end', CREAM, 24)}${lab(518, 244, 'Freno', '#D9C6A3', 'end', INK, 22)}
   ${lab(430, 62, 'El gas va solo', MANGO, 'middle', INK, 28)}`)
 
@@ -51,7 +51,7 @@ export const TIPS: [string, string, string][] = [
     `<path fill="${INK}" d="M16 60H184V100H16Z" transform="skewX(-11.3) translate(16 0)"/><path fill="${RED}" d="M146 66H178V94H146Z" transform="skewX(-11.3) translate(16 0)"/><path fill="${TEAL}" d="M112 66H144V94H112Z" transform="skewX(-11.3) translate(16 0)"/><path fill="${MANGO}" d="M22 66H110V94H22Z" transform="skewX(-11.3) translate(16 0)"/><path d="M142 50L128 108" stroke="${INK}" stroke-width="13"/><path d="M142 50L128 108" stroke="${CREAM}" stroke-width="6"/><g stroke="${INK}" stroke-width="5"><circle cx="62" cy="28" r="17" fill="${RED}"/><circle cx="102" cy="28" r="17" fill="${RED}"/><circle cx="142" cy="28" r="17" fill="${RED}"/></g>`],
   ['Derrape', 'Mantén derrape en la curva: azul, naranja, violeta. Suelta y corre.',
     `<path d="M14 116C20 40 90 14 190 14" stroke="${INK}" stroke-width="44" fill="none"/><path d="M14 116C20 40 90 14 190 14" stroke="${CREAM}" stroke-width="4" stroke-dasharray="14 12" fill="none"/><path d="M8 104C12 74 26 48 44 34" stroke="#3FA9FF" stroke-width="9" fill="none"/><path d="M44 34C62 18 84 8 108 4" stroke="#FF8A1F" stroke-width="9" fill="none"/><path d="M108 4C130 0 150 -2 160 -2" stroke="#B45CFF" stroke-width="9" fill="none"/><g transform="translate(140 26) rotate(-24)"><path d="M-26 -13H26V13H-26Z" fill="${RED}" stroke="${INK}" stroke-width="6"/><path d="M-8 -13H4V13H-8Z" fill="${CREAM}"/></g>`],
-  ['Trucos', 'Pulsa derrape al despegar. Aterrizas con turbo.',
+  ['Trucos', 'En el aire, apunta y pulsa derrape: volteas hacia ahí, también en diagonal.',
     `<path d="M4 112H78L110 78V112Z" fill="${INK}"/><path d="M12 106H76L104 78" stroke="${MANGO}" stroke-width="6" fill="none"/><path d="M104 68C124 34 160 28 188 58" stroke="${TEAL}" stroke-width="7" stroke-dasharray="12 9" fill="none"/><g transform="translate(140 34) rotate(150)"><path d="M-28 -12H30V12H-28Z" fill="${RED}" stroke="${INK}" stroke-width="6"/><circle cx="-14" cy="14" r="10" fill="${INK}"/><circle cx="17" cy="14" r="10" fill="${INK}"/><path d="M-6 -24H8V-12H-6Z" fill="${CREAM}" stroke="${INK}" stroke-width="5"/></g>`],
   ['Rebufo', 'Pégate detrás de otro coche y deja que te arrastre.',
     `<g stroke="${INK}" stroke-width="6"><path d="M126 40H190V84H126Z" fill="${COBALT}"/><path d="M12 40H76V84H12Z" fill="${RED}"/><path d="M144 40H156V84H144ZM30 40H42V84H30Z" fill="${CREAM}"/></g><path d="M118 34L90 40M118 62H86M118 90L90 84" stroke="${TEAL}" stroke-width="9" stroke-linecap="round"/><path d="M8 24H70M20 102H84" stroke="${MANGO}" stroke-width="7" stroke-linecap="round"/>`],

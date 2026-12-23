@@ -19,7 +19,7 @@ interface Slot {
 }
 export interface RoomOpts { code: string; isPublic?: boolean; track?: number; laps?: number; mode?: string; difficulty?: number; bots?: boolean; races?: number; solo?: boolean; snapEvery?: number; seed?: number }
 
-const newSlot = (): Slot => ({ used: false, conn: null, name: '', load: { char: 0, kart: 0, paint: 0 }, ready: false, loaded: false, ping: 0, joined: 0, kart: makeKart(0, { char: 0, kart: 0, paint: 0 }), brain: null, inp: { steer: 0, gas: 0, brake: 0, drift: false, item: false, itemBack: false, lookBack: false }, item: 0, count: 0, roll: 0, useCd: 0, flags: 0, lap: 0, lapStart: 0, best: 0, fin: 0, finPlace: 0, place: 1, prevS: 0, prog: 0, shield: 0, comet: 0, inv: 0, total: 0, lastSeen: 0, lastT: 0 })
+const newSlot = (): Slot => ({ used: false, conn: null, name: '', load: { char: 0, kart: 0, paint: 0 }, ready: false, loaded: false, ping: 0, joined: 0, kart: makeKart(0, { char: 0, kart: 0, paint: 0 }), brain: null, inp: { steer: 0, gas: 0, brake: 0, drift: false, item: false, itemBack: false, lookBack: false, flipX: 0, flipY: 0 }, item: 0, count: 0, roll: 0, useCd: 0, flags: 0, lap: 0, lapStart: 0, best: 0, fin: 0, finPlace: 0, place: 1, prevS: 0, prog: 0, shield: 0, comet: 0, inv: 0, total: 0, lastSeen: 0, lastT: 0 })
 
 interface SEnt extends Ent { vs: number; vl: number; t: number; target: number; bounces: number; arm: number }
 const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v

@@ -6,7 +6,7 @@ export const DT = 1 / 60
 export const GRAV = 24
 export const BASE_SPEED = 41
 export const HOP = 3.7
-/** duración de un giro acrobático (s). trickId = tipo | nº de giro << 3. Tipos: 0 tonel dcha, 1 tonel izda, 2 mortal adelante, 3 mortal atrás, 4 trompo plano */
+/** duración de un giro acrobático (s). trickId = tipo | nº de giro << 4. Tipos: 0 trompo plano; 1..8 volteretas cada 45° desde adelante en sentido horario (1 adelante, 3 derecha, 5 atrás, 7 izquierda; pares, diagonales) */
 export const TRICK_D = 0.62
 export const DRIFT_T = [0.85, 1.75, 2.9]            // s de carga por nivel
 const DRIFT_BOOST = [0.65, 1.15, 1.9]
@@ -39,6 +39,7 @@ export interface Kart {
   draft: number
   locked: boolean                             // salida / fin
   hopBuf: number; driftHeld: boolean
+  flipBuf: number; flipX: number; flipY: number   // truco pulsado un poco antes de poder hacerlo
   speed: number                               // velocidad hacia delante
   scrape: number                              // rozando muro (0..1), signo en scrapeSide
   scrapeSide: number
@@ -66,7 +67,7 @@ export function makeKart(slot: number, load: Loadout): Kart {
     slot, load, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dx: 0, dy: 0, dz: 1, ux: 0, uy: 1, uz: 0, s: 0, lat: 0, h: 0, prog: 0,
     ground: true, air: 0, airPeak: 0, steer: 0, drift: 0, driftT: 0, driftLv: 0, driftYaw: 0, boostT: 0, boostPow: 0, boostKind: 0,
     trick: 0, trickT: 0, trickId: 0, spinT: 0, spinKind: 0, invT: 0, shrinkT: 0, shield: 0, cometT: 0, nuts: 0, fallT: 0, respT: 0, draft: 0,
-    locked: true, hopBuf: 0, driftHeld: false, speed: 0, scrape: 0, scrapeSide: 0, offroad: false,
+    locked: true, hopBuf: 0, driftHeld: false, flipBuf: 0, flipX: 0, flipY: 0, speed: 0, scrape: 0, scrapeSide: 0, offroad: false,
     vmax: st.vmax, acc: st.acc, turn: st.turn, mass: st.mass, padCd: 0, wrongT: 0, pullX: 0, pullY: 0, pullZ: 0,
   }
 }
@@ -178,7 +179,7 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
         on(EV.LAND, k, clamp(-vn / 14, 0, 1.4))
         if (k.trick > 0) { const lv = k.trickT < TRICK_D * 0.8 && k.trick > 1 ? k.trick - 1 : k.trick; addBoost(k, [0, 0.7, 1.05, 1.45][lv], [0, 0.8, 0.95, 1.1][lv], BK.TRICK, on); on(EV.TRICK_LAND, k, lv) }
       }
-      k.trick = 0; k.trickId = 0; k.trickT = 0; k.airPeak = 0
+      k.trick = 0; k.trickId = 0; k.trickT = 0; k.flipBuf = 0; k.airPeak = 0
       if (inp.drift && Math.abs(k.steer) > 0.2 && k.speed > 14 && !spin && !k.locked) startDrift(k, Math.sign(k.steer), on)
     }
     k.ground = true; k.air = 0
@@ -259,10 +260,12 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
       if (!solid && fw < k.vmax * 0.96 && fw > 8) { const p = 9 * dt; k.vx += f.fx * p; k.vy += f.fy * p; k.vz += f.fz * p }
     }
     // acrobacias a lo NASCAR Rumble: cada pulsación añade un giro completo en la dirección elegida; se encadenan mientras haya aire
-    if (press && !spin && k.air > 0.05 && k.fallT <= 0 && (k.trick === 0 || k.trickT > TRICK_D * 0.62)) {
+    if (k.flipBuf > 0) { k.flipBuf -= dt; if (!k.flipX && !k.flipY) { k.flipX = inp.flipX; k.flipY = inp.flipY } }
+    if (press) { k.flipBuf = 0.24; k.flipX = inp.flipX; k.flipY = inp.flipY }
+    if (k.flipBuf > 0 && !spin && k.air > 0.05 && k.fallT <= 0 && (k.trick === 0 || k.trickT > TRICK_D * 0.62)) {
       if (!solid || h > 1.1 || vn0 > 5.5 || k.trick > 0) {
-        const n = (k.trickId >> 3) + (k.trick ? 1 : 1 - (k.trickId >> 3)), id = k.steer > 0.35 ? 0 : k.steer < -0.35 ? 1 : inp.brake > 0.3 ? 3 : n % 2 ? 2 : 4
-        k.trick = Math.min(3, n); k.trickId = id | Math.min(15, n) << 3; k.trickT = 0; on(EV.TRICK, k, n)
+        const n = k.trick ? (k.trickId >> 4) + 1 : 1, id = k.flipX || k.flipY ? (Math.round(Math.atan2(k.flipX, k.flipY) / (Math.PI / 4)) + 8) % 8 + 1 : n % 2
+        k.trick = Math.min(3, n); k.trickId = id | Math.min(15, n) << 4; k.trickT = 0; k.flipBuf = 0; on(EV.TRICK, k, n)
       }
     }
     if (k.trick) k.trickT += dt

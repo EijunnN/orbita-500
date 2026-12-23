@@ -34,7 +34,9 @@ export const TRACKS: TrackInfo[] = [
 export const ITEM = { NONE: 0, NITRO: 1, NITRO3: 2, DISCO: 3, COMETA: 4, PLASMA: 5, BURBUJA: 6, SINGULARIDAD: 7, PULSO: 8, MODO_COMETA: 9 } as const
 export const ITEM_NAMES = ['', 'Nitro', 'Triple nitro', 'Tapacubos', 'Cometa', 'Plasma', 'Burbuja', 'Singularidad', 'Pulso', 'Modo cometa']
 
-export interface Input { steer: number; gas: number; brake: number; drift: boolean; item: boolean; itemBack: boolean; lookBack: boolean }
+export interface Input { steer: number; gas: number; brake: number; drift: boolean; item: boolean; itemBack: boolean; lookBack: boolean
+  /** hacia dónde voltear en el aire, sin suavizar: x derecha, y adelante (-1/0/1) */
+  flipX: number; flipY: number }
 
 export type Mode = 'gp' | 'quick' | 'trial' | 'online'
 export interface Settings {

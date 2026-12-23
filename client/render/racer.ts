@@ -79,6 +79,9 @@ function numbers(): THREE.Texture {
   draw(); numTex = new THREE.CanvasTexture(cv); numTex.colorSpace = THREE.NoColorSpace; numTex.anisotropy = 8; numTex.flipY = false; const t = numTex; document.fonts?.load?.(`italic 900 100px "Anybody"`).then(() => { draw(); t.needsUpdate = true }).catch(() => { }); return numTex
 }
 const lin = (h: string) => { const f = (i: number) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c * (c * (c * .305306011 + .682171111) + .012522878) }; return new THREE.Vector3(f(1), f(3), f(5)) }
+const Q0 = new Float32Array(4), Q1 = new Float32Array(4)
+/** a = a * b (los cuatro primeros) */
+const qMul = (a: Float32Array, b: Float32Array) => { const x = a[0], y = a[1], z = a[2], w = a[3], X = b[0], Y = b[1], Z = b[2], W = b[3]; a[0] = w * X + x * W + y * Z - z * Y; a[1] = w * Y - x * Z + y * W + z * X; a[2] = w * Z + x * Y - y * X + z * W; a[3] = w * W - x * X - y * Y - z * Z }
 const cl = (v: number, a = 0, b = 1) => v < a ? a : v > b ? b : v, sm = (a: number, b: number, v: number) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 
 export type Pose = 'race' | 'win' | 'lose' | 'menu'
@@ -127,6 +130,7 @@ export class Racer {
   hop() { this.sqS.kick(4.5); this.heave.kick(.6) }
   bump(v: number) { this.roll.kick((Math.random() - .5) * v * 3); this.nod.kick(v * 2) }
 
+  private flips = [{ id: 0, t: 9 }, { id: 0, t: 9 }]
   /** root.position/quaternion los fija el juego antes de llamar */
   update(dt: number) {
     dt = Math.min(dt, .05); const r = this.rig, s = this.st, S = r.scl, O = r.off; this.t += dt; const t = this.t
@@ -135,15 +139,21 @@ export class Racer {
     // ---- conjunto: trucos y golpes ----
     let rx = 0, ry = -s.driftYaw, rz = 0, oy = 0
     this.yawS.step(s.driftYaw, dt)
-    if (s.trick > 0 && !s.ground) {
-      const id = s.trickId & 7, a = cl(s.trickT / .62), e = a < .5 ? 1.6 * a * a + .3 * a : 1 - Math.pow(1 - a, 1.7) * 1.46, A = Math.min(1, e) * Math.PI * 2, k = Math.sin(a * Math.PI)
-      if (id === 0) { rz -= A; ry -= k * .25 } else if (id === 1) { rz += A; ry += k * .25 } else if (id === 2) { rx += A; rz += k * .2 } else if (id === 3) { rx -= A; rz -= k * .2 } else { ry += A; rz += k * .5; rx -= k * .3 }
-      oy += k * .3; this.excite = Math.max(this.excite, .9)
+    // volteretas: dos huecos, la actual y la anterior. Si se encadena o se aterriza a medias, la vuelta se termina deprisa en vez de saltar a la pose final
+    const T = this.flips, flying = s.trick > 0 && !s.ground
+    if (flying) { if (T[0].id !== s.trickId) { T[1].id = T[0].id; T[1].t = T[0].t; T[0].id = s.trickId } T[0].t = s.trickT; this.excite = Math.max(this.excite, .9) } else { T[0].t += dt * 2.4; if (T[0].t >= .62) T[0].id = 0 }
+    T[1].t += dt * 1.7; if (T[1].t >= .62) T[1].id = 0
+    let flip = false, tf = 0, tr = 0; Q0[0] = Q0[1] = Q0[2] = 0; Q0[3] = 1
+    for (let i = 1; i >= 0; i--) if (T[i].id && T[i].t < .62) {
+      const id = T[i].id & 15, a = cl(T[i].t / .62), e = a < .5 ? 1.6 * a * a + .3 * a : 1 - Math.pow(1 - a, 1.7) * 1.46, A = Math.min(1, e) * Math.PI * 2, k = Math.sin(a * Math.PI); flip = true
+      if (id === 0) { ry += A; rz += k * .5; rx -= k * .3 }
+      else { const w = (id - 1) * Math.PI / 4, f = Math.cos(w), r = Math.sin(w), sn = Math.sin(A / 2); Q1[0] = f * sn; Q1[1] = 0; Q1[2] = r * sn; Q1[3] = Math.cos(A / 2); qMul(Q0, Q1); ry -= r * k * .25; if (!i) { tf = f * k; tr = r * k } }
+      oy += k * (s.ground ? .5 : .3)
     }
     if (s.spinT > 0) { const T = s.spinKind === 2 ? 1.55 : 1.15, a = 1 - cl(s.spinT / T); if (s.spinKind === 1) { ry += (1 - Math.pow(1 - a, 2)) * Math.PI * 4; rz += Math.sin(a * 14) * .12 * (1 - a) } else if (s.spinKind === 2) { rx -= (1 - Math.pow(1 - a, 1.6)) * Math.PI * 4; rz += Math.sin(a * 5) * .7 * (1 - a) } this.hitT = .5 }
     this.hitT = Math.max(0, this.hitT - dt)
     // el giro es alrededor del centro de masas
-    r.euler(B.ROOT, rx, ry, rz); { const h = .55, q = r.q; const x = q[0], y = q[1], z = q[2], w = q[3]; O[0] = -(2 * (x * y - z * w)) * h; O[1] = h - (1 - 2 * (x * x + z * z)) * h + oy; O[2] = -(2 * (y * z + x * w)) * h; if (rx === 0 && rz === 0) { O[0] = O[2] = 0; O[1] = oy } }
+    r.euler(B.ROOT, rx, ry, rz); if (flip) qMul(r.q, Q0); { const h = .55, q = r.q; const x = q[0], y = q[1], z = q[2], w = q[3]; O[0] = -(2 * (x * y - z * w)) * h; O[1] = h - (1 - 2 * (x * x + z * z)) * h + oy; O[2] = -(2 * (y * z + x * w)) * h; if (!flip && rx === 0 && rz === 0) { O[0] = O[2] = 0; O[1] = oy } }
     const shr = s.shrink; const k0 = 1 - shr * .45; S[0] = k0; S[1] = k0 * (s.spinKind === 3 && s.spinT > 0 ? .35 : 1); S[2] = k0
     // ---- carrocería ----
     const vib = (idle * (.5 + s.idleRev) + sp * .35) * (s.ground ? 1 : .2) * (this.pose === 'race' ? 1 : .35)
@@ -160,7 +170,7 @@ export class Racer {
     // YXZ: rueda gira en X local después de girar en Y
     // ---- piloto ----
     const race = this.pose === 'race', steerV = race ? s.steer : Math.sin(t * .9) * .12
-    this.lean.step(race ? s.steer * .24 + s.drift * .20 : 0, dt); this.nod.step(race ? cl(acc * .22 + s.boost * .20 - (s.brake ? .25 : 0), -.4, .4) : 0, dt)
+    this.lean.step(race ? s.steer * .24 + s.drift * .20 + tr * .5 : 0, dt); this.nod.step(race ? cl(acc * .22 + s.boost * .20 - (s.brake ? .25 : 0) - tf * .55, -.5, .4) : 0, dt)
     let back = s.lookBack ? 1 : 0; const lk = isNaN(this.look) ? 0 : cl(this.look, -1.1, 1.1)
     this.hy.step(back ? 2.2 : race ? s.steer * .42 + s.drift * .38 + lk * .6 : Math.sin(t * .55) * .28 + lk, dt); this.hr.step(s.steer * .16 + s.drift * .14, dt)
     r.euler(B.STEER, 0, 0, 0); { const a = cl(sa * -1.9 + (race ? 0 : steerV), -1.5, 1.5), ta = -.55; const c = Math.cos(a / 2), q = Math.sin(a / 2), i = B.STEER * 4; r.q[i] = 0; r.q[i + 1] = q * Math.cos(1.02); r.q[i + 2] = -q * Math.sin(1.02); r.q[i + 3] = c; void ta }
@@ -179,8 +189,8 @@ export class Racer {
     if (this.char === 2) { for (const b of [B.EYEL, B.EYER]) { r.euler(b, 0, 0, hurt ? t * 9 : 0); S[b * 3 + 1] = Math.max(.08, bl * (1 - Math.max(0, this.lid.x) * .9)) * (hurt ? .4 : 1); S[b * 3] = 1 + (1 - bl) * .3; O[b * 3] = -this.eyeX * .1 } }
     else { const ey = -this.eyeX; r.euler(B.EYEL, hurt ? Math.sin(t * 19) * .3 : 0, ey + (hurt ? Math.cos(t * 19) * .3 : 0), 0); r.euler(B.EYER, hurt ? Math.sin(t * 19 + 2) * .3 : 0, ey + (hurt ? Math.cos(t * 19 + 2) * .3 : 0), 0); const ang = s.drift || s.brake ? .22 : lose ? -.25 : 0; r.euler(B.LIDL, lidA, 0, ang); r.euler(B.LIDR, lidA, 0, -ang) }
     // brazos libres
-    this.tauntT = Math.max(0, this.tauntT - dt); const trk = s.trick && !s.ground ? ((s.trickId >> 3) % 2 ? 1 : .0) : 0
-    const fl = this.arm[0].step(win || (s.trick && !s.ground && (s.trickId & 7) !== 2) ? 1 : 0, dt), fr = this.arm[1].step(win || trk || this.tauntT > 0 || (s.trick && !s.ground && (s.trickId & 7) === 4) ? 1 : 0, dt)
+    this.tauntT = Math.max(0, this.tauntT - dt); const trk = s.trick && !s.ground ? ((s.trickId >> 4) % 2 ? 1 : .0) : 0
+    const fl = this.arm[0].step(win || (s.trick && !s.ground && (s.trickId & 15) !== 1) ? 1 : 0, dt), fr = this.arm[1].step(win || trk || this.tauntT > 0 || (s.trick && !s.ground && (s.trickId & 15) === 0) ? 1 : 0, dt)
     r.freeL = cl(fl); r.freeR = cl(fr); const J = r.j, reach = this.char === 3 ? .5 : 1, w1 = Math.sin(t * 11.2) * .07
     r.tgt[0] = J[B.AL * 3] - J[B.CHEST * 3] + .26 * reach; r.tgt[1] = J[B.AL * 3 + 1] - J[B.CHEST * 3 + 1] + (.36 + w1) * reach; r.tgt[2] = J[B.AL * 3 + 2] - J[B.CHEST * 3 + 2] + .08
     r.tgt[3] = -r.tgt[0]; r.tgt[4] = J[B.AR * 3 + 1] - J[B.CHEST * 3 + 1] + (.36 - w1 + (this.tauntT > 0 ? Math.sin(t * 17) * .08 : 0)) * reach; r.tgt[5] = r.tgt[2]

@@ -48,5 +48,5 @@ export interface GameUI {
   /** Navegación con mando/teclado reenviada por el juego */
   nav(a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'tabL' | 'tabR'): void
   /** Entrada táctil; el juego la lee cada fotograma */
-  touch: { active: boolean; steer: number; brake: boolean; drift: boolean; item: boolean; itemBack: boolean }
+  touch: { active: boolean; steer: number; brake: boolean; drift: boolean; item: boolean; itemBack: boolean; flipX: number; flipY: number }
 }
