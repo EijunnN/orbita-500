@@ -56,7 +56,7 @@ const hud: HudState = {
   visible: true, track: 0, mode: 'quick', place: 4, total: 8, lap: 1, laps: 3, timeMs: 0, bestLapMs: 0, lapStartMs: 0, speed: 0, speedNorm: 0, boost: 0, item: 0, itemCount: 0, itemRoll: 0, nuts: 3,
   driftLevel: 0, driftCharge: 0, drafting: 0, wrongWay: false, countdown: -1, startRev: 0, incoming: 0, airtime: 0, fps: 60,
   tower: order.map((c, i) => ({ slot: c, num: CHARS[c].num, name: CHARS[c].name, color: CHARS[c].c1, gapMs: i * 900, isMe: c === 1, finished: false, isBot: c !== 1 })),
-  mapKarts: order.map(c => ({ x: 0, y: 0, color: CHARS[c].c1, isMe: c === 1, place: 0 })),
+  tags: [], mapKarts: order.map(c => ({ x: 0, y: 0, color: CHARS[c].c1, isMe: c === 1, place: 0 })),
 }
 const base = hud.tower.slice()
 const fired = new Set<string>()

@@ -137,3 +137,24 @@ export function header(title: string, back: (() => void) | null): HTMLElement {
   if (back) $(e, '.hd-b').addEventListener('click', back)
   return e
 }
+
+/** El juego escucha el teclado en window: mientras se escribe, las teclas no deben salir del campo. */
+export function typing(inp: HTMLInputElement, c: Ctx, ok: () => void): void {
+  inp.addEventListener('keydown', e => {
+    const at = inp.selectionStart === inp.selectionEnd ? inp.selectionStart : -1
+    const a = e.key === 'ArrowUp' ? 'up' : e.key === 'ArrowDown' ? 'down' : e.key === 'ArrowLeft' && at === 0 ? 'left' : e.key === 'ArrowRight' && at === inp.value.length ? 'right' : ''
+    if (a || e.key === 'Escape') { inp.blur(); if (a) c.focus.move(a); e.preventDefault() }
+    if (e.key === 'Enter') { ok(); e.preventDefault() }
+    e.stopPropagation()
+  })
+  inp.addEventListener('keyup', e => e.stopPropagation())
+}
+
+/** Campo del nick (pantalla de piloto y En línea). Devuelve la función que guarda lo escrito. */
+export function nickInput(inp: HTMLInputElement, c: Ctx): () => void {
+  const save = () => { const v = inp.value.replace(/[<>&"'`]/g, '').trim(); if (v && v !== c.host.playerName) c.host.setPlayerName(v); inp.value = c.host.playerName }
+  typing(inp, c, () => { save(); c.host.sfx('ok'); inp.blur() })
+  inp.addEventListener('blur', save)
+  c.focus.bind(inp, {})
+  return save
+}

@@ -1,7 +1,7 @@
 import { CHARS, KARTS, TRACKS } from '../../../shared/types.ts'
 import { chassis } from '../art/chassis.ts'
 import { PORTRAIT_BG, portrait } from '../art/portraits.ts'
-import { $, $$, type Ctx, type View, clamp, esc, fmt, goBtn, h, header, outlinePath } from '../core.ts'
+import { $, $$, type Ctx, type View, clamp, esc, fmt, goBtn, h, header, nickInput, outlinePath } from '../core.ts'
 import { PAINTS, paintColors } from '../paints.ts'
 
 const STATS: ['speed' | 'accel' | 'handling' | 'weight', string][] = [['speed', 'Punta'], ['accel', 'Aceleración'], ['handling', 'Manejo'], ['weight', 'Peso']]
@@ -10,6 +10,7 @@ export function driverView(c: Ctx): View {
   const el = h(`<section class="scr drv">
     <div class="drv-g">${CHARS.map((p, i) => `<button type="button" class="pt tape in" style="--i:${(i >> 1) + (i & 1)};--bg:${PORTRAIT_BG[i]}" aria-label="${p.name}">${portrait(i)}<b>${p.num}</b></button>`).join('')}</div>
     <div class="drv-n"><b class="drv-d"></b><h2></h2><p></p></div>
+    <label class="nick in" style="--i:4"><span>Tu nick</span><input class="nick-i tape noskew" maxlength="12" placeholder="Escríbelo" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
     <div class="drv-i">
       <div class="bars">${STATS.map(([, l], i) => `<div class="bar in" style="--i:${i}"><span>${l}</span><i><u></u></i></div>`).join('')}</div>
       <div class="pick"><p class="pick-t"><b class="k-n"></b><span class="k-d"></span></p><div class="ks">${KARTS.map((k, i) => `<button type="button" class="kt tape in" style="--i:${i + 2}" aria-label="${k.name}">${chassis(i)}</button>`).join('')}</div></div>
@@ -20,7 +21,7 @@ export function driverView(c: Ctx): View {
   const go = goBtn('Listo'); $(el, '.drv-i').append(go)
   const pts = $$(el, '.pt'), kts = $$(el, '.kt'), pns = $$(el, '.pn')
   const nameBox = $(el, '.drv-n'), num = $(el, '.drv-d'), nm = $(nameBox, 'h2'), tt = $(nameBox, 'p')
-  const bars = $$(el, '.bar u')
+  const bars = $$(el, '.bar u'), nick = $<HTMLInputElement>(el, '.nick-i'), saveNick = nickInput(nick, c)
   const l = { ...c.host.loadout }
   const paint = (from: 'char' | 'kart' | 'paint' | '') => {
     const p = CHARS[l.char], k = KARTS[l.kart], [a, b] = paintColors(l.char, l.paint)
@@ -33,7 +34,7 @@ export function driverView(c: Ctx): View {
     if (from === 'char') { nameBox.classList.remove('sw'); void nameBox.offsetWidth; nameBox.classList.add('sw') }
     if (from) c.host.previewLoadout({ ...l })
   }
-  const done = () => { c.host.sfx('ok'); c.host.previewLoadout({ ...l }); c.go(c.flow.mode === 'online' ? c.flow.driverFrom : 'track') }
+  const done = () => { saveNick(); c.host.sfx('ok'); c.host.previewLoadout({ ...l }); c.go(c.flow.mode === 'online' ? c.flow.driverFrom : 'track') }
   pts.forEach((e, i) => c.focus.bind(e, { pick: true, focus: () => { if (l.char !== i) { l.char = i; paint('char') } }, ok: () => { c.host.sfx('ok'); if (l.char !== i) { l.char = i; paint('char') } if (!coarse()) c.focus.set(kts[l.kart], true) } }))
   kts.forEach((e, i) => c.focus.bind(e, { pick: true, focus: () => { if (l.kart !== i) { l.kart = i; paint('kart') } }, ok: () => { c.host.sfx('ok'); if (l.kart !== i) { l.kart = i; paint('kart') } if (!coarse()) c.focus.set(pns[l.paint], true) } }))
   pns.forEach((e, i) => c.focus.bind(e, { pick: true, focus: () => { if (l.paint !== i) { l.paint = i; paint('paint') } }, ok: () => { c.host.sfx('ok'); if (l.paint !== i) { l.paint = i; paint('paint') } if (!coarse()) c.focus.set(go, true) } }))
@@ -41,7 +42,8 @@ export function driverView(c: Ctx): View {
   const coarse = () => c.root.classList.contains('by-ptr')
   return {
     el, first: () => pts[l.char], back,
-    enter() { Object.assign(l, c.host.loadout); go.querySelector('.go-t')!.textContent = c.flow.mode === 'online' ? 'Listo' : 'Al circuito'; paint('') ; c.host.previewLoadout({ ...l }) },
+    leave() { saveNick(); nick.blur() },
+    enter() { nick.value = c.host.playerName; Object.assign(l, c.host.loadout); go.querySelector('.go-t')!.textContent = c.flow.mode === 'online' ? 'Listo' : 'Al circuito'; paint('') ; c.host.previewLoadout({ ...l }) },
     nav(a) { if (a !== 'tabL' && a !== 'tabR') return false; const i = (l.char + (a === 'tabL' ? 7 : 1)) % 8; if (pts.includes(c.focus.cur!)) c.focus.set(pts[i]); else { l.char = i; c.host.sfx('move'); paint('char') } return true },
   }
 }

@@ -68,8 +68,11 @@ export interface HudState { track: number;
   airtime: number                      // segundos en el aire (0 en el suelo)
   tower: TowerRow[]                    // ordenada por puesto
   mapKarts: { x: number; y: number; color: string; isMe: boolean; place: number }[]  // coords normalizadas del minimapa
+  /** nicks sobre los karts rivales: x,y 0..1 de pantalla, k escala, a opacidad (0 = fuera), d distancia a la cámara */
+  tags: NameTag[]
   fps: number
 }
+export interface NameTag { slot: number; name: string; color: string; isBot: boolean; x: number; y: number; k: number; a: number; d: number }
 
 export type HudEvent =
   | { t: 'finalLap' } | { t: 'lap'; lap: number; ms: number; best: boolean }

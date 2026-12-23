@@ -35,7 +35,7 @@ export interface Hud {
 }
 
 export function createHud(host: GameHost): Hud {
-  const el = h(`<div class="hud" aria-hidden="true">
+  const el = h(`<div class="hud" aria-hidden="true"><div class="nps"></div>
     <div class="tw"><div class="tw-h"><span class="tw-l">Vuelta <b>1</b><i>/3</i></span><span class="tw-c"><b class="c1">0</b><u>:</u><b class="c2">00</b><u>.</u><b class="c1">0</b></span></div><div class="tw-b"><div class="tw-p"></div><div class="tw-r"></div></div></div>
     <div class="pl"><b class="pl-n">1</b><span class="pl-o">º</span><span class="pl-t">/8</span></div>
     <div class="it"><div class="it-b"></div><div class="it-w"><div class="it-r">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 1].map(i => `<span>${itemIcon(i)}</span>`).join('')}</div><div class="it-i">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `<span>${itemIcon(i)}</span>`).join('')}</div></div><b class="it-c">3</b></div>
@@ -85,6 +85,39 @@ export function createHud(host: GameHost): Hud {
       const d = t[rr], r = bySlot[d.slot]!
       const v = d.finished ? -2 : rr === 0 ? -1 : d.gapMs < 0 ? 0 : d.gapMs >= 99900 ? 999 : (d.gapMs / 100) | 0
       if (v !== r.gapV) { r.gapV = v; r.gap.nodeValue = v === -2 ? 'Meta' : v === -1 ? 'Líder' : GAP[v] }
+    }
+  }
+
+  // ---------- Nicks sobre los karts ----------
+  // Primero las personas y luego de cerca a lejos: el que pisaría a otro ya puesto se desvanece, para que nunca haya dos letreros encima.
+  interface Tag { e: HTMLElement; st: CSSStyleDeclaration; tx: Text; key: string; w: number; h: number; a: number; o: number; on: boolean; tf: string; x: number; y: number; z: number }
+  const npBox = $(el, '.nps'), tags: Tag[] = [], ord: number[] = [], OP = tab(21, i => String(i / 20))
+  let vw = 0, vh = 0, meas = true
+  const pri = (d?: HudState['tags'][0]) => d ? d.d + (d.isBot ? 1000 : 0) : 1e9
+  addEventListener('resize', () => { meas = true })
+  const names = (t: HudState['tags']) => {
+    const n = t.length
+    for (let i = 0; i < n; i++) {
+      let g = tags[i]
+      if (!g) { const e = h('<div class="np"><i></i><span> </span></div>'); npBox.append(e); g = tags[i] = { e, st: e.style, tx: $(e, 'span').firstChild as Text, key: '', w: 0, h: 0, a: 0, o: -1, on: true, tf: '', x: 0, y: 0, z: -1 }; ord[i] = i }
+      const d = t[i]
+      if (g.key !== d.name + d.color + d.isBot) { g.key = d.name + d.color + d.isBot; g.tx.nodeValue = d.name; ($(g.e, 'i') as HTMLElement).style.background = d.color; g.e.className = d.isBot ? 'np' : 'np hu'; meas = true }
+    }
+    if (meas) { meas = false; vw = innerWidth; vh = innerHeight; for (const g of tags) { g.w = g.e.offsetWidth; g.h = g.e.offsetHeight } }
+    if (ord.length > tags.length) ord.length = tags.length
+    for (let i = 1; i < n; i++) { const o = ord[i]; let j = i - 1; while (j >= 0 && pri(t[ord[j]]) > pri(t[o])) { ord[j + 1] = ord[j]; j-- } ord[j + 1] = o }
+    for (let i = 0; i < tags.length; i++) {
+      const k = ord[i], g = tags[k], d = t[k]
+      let to = d ? d.a : 0
+      if (to > 0) {
+        g.x = d.x * vw; g.y = d.y * vh; const m = g.a < 0.5 ? 6 : 0
+        for (let j = 0; j < i; j++) { const q = tags[ord[j]], b = t[ord[j]]; if (!b || !q.on || b.a <= 0) continue; if (Math.abs(q.x - g.x) < (q.w * b.k + g.w * d.k) / 2 + m && Math.abs((q.y - q.h * b.k / 2) - (g.y - g.h * d.k / 2)) < (q.h * b.k + g.h * d.k) / 2 + m) { to = 0; break } }
+      }
+      g.on = to > 0
+      g.a += (to - g.a) * (to > g.a ? 0.16 : 0.3); if (g.a < 0.02) g.a = 0
+      const o = (g.a * 20 + 0.5) | 0
+      if (o !== g.o) { g.o = o; g.st.opacity = OP[o] }
+      if (o && d) { const f = `translate3d(${(g.x - g.w / 2).toFixed(1)}px,${(g.y - g.h).toFixed(1)}px,0) scale(${d.k.toFixed(2)})`; if (f !== g.tf) { g.tf = f; g.st.transform = f } }
     }
   }
 
@@ -149,6 +182,7 @@ export function createHud(host: GameHost): Hud {
     if (s.total !== l.total) { l.total = s.total; plT.nodeValue = '/' + s.total; el.classList.toggle('alone', s.total <= 1) }
 
     tower(s.tower)
+    names(s.tags)
     map(s.mapKarts)
 
     // Objeto
@@ -254,6 +288,7 @@ export function createHud(host: GameHost): Hud {
       // todo el HUD se pinta una vez, invisible, mientras aún tapa la carga: si no, el primer cartel cuesta un tirón
       if (!evCount.textContent) { for (const e of [evBand, evTrick, evCount, evLap]) e.querySelector('b.ev-t,b.eb-t')!.textContent = e === evCount ? '3' : '¡Mortal!'; for (const f of feed) f.innerHTML = `<span class="fd-p"></span>${icon('nut')}Adelantas a Rexa` }
       el.classList.add('pre'); clearTimeout(preT); preT = window.setTimeout(() => el.classList.remove('pre'), 700)
+      meas = true; for (const g of tags) { g.a = 0; g.o = 0; g.st.opacity = '0' }
       L = fresh(); for (const r of rows) { r.pos = -1; r.gapV = -9 } for (const e of $$(evBox, ':scope > div')) e.hidden = true; for (const f of feed) f.className = 'fd-i'; dr.classList.remove('on'); ww.classList.remove('on'); itEl.classList.remove('has', 'roll'); for (const x of itSp) x.className = ''; df.opacity = '0'; cmS.opacity = '0' },
     event(e) {
       switch (e.t) {

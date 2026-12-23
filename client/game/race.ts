@@ -20,6 +20,7 @@ import type { Session } from './session'
 const V = () => new THREE.Vector3(), cl = (v: number, a = 0, b = 1) => v < a ? a : v > b ? b : v, ez = (r: number, dt: number) => 1 - Math.exp(-r * dt), ss = (a: number, b: number, v: number) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 const TRICKS = ['Trompo aéreo', 'Mortal', 'Mortal cruzado', 'Tonel', 'Atrás cruzado', 'Mortal atrás', 'Atrás cruzado', 'Tonel', 'Mortal cruzado', 'Combo'], MULT = ['', '', 'Doble ', 'Triple ', 'Cuádruple ', 'Quíntuple ']
 export interface GridRow { slot: number; name: string; load: { char: number; kart: number; paint: number }; bot: boolean; pos: number }
+const TQ = new THREE.Quaternion(), TV = new THREE.Vector3()
 interface Rem { row: GridRow; r: Racer; fx: number; n: NetKart; t: number; x: number; y: number; z: number; dx: number; dy: number; dz: number; ux: number; uy: number; uz: number; s: number; lat: number; speed: number; trickN: number; trickT: number; air: number; h: number; ev: EngineVoice | null; slot: number; place: number; lap: number; flags: number; ghost: number; first: boolean; fin: number; prevD: number; lod: number }
 const orient = (r: Racer, x: number, y: number, z: number, dx: number, dy: number, dz: number, ux: number, uy: number, uz: number) => { // base ortonormal: X=izquierda
   let lx = uy * dz - uz * dy, ly = uz * dx - ux * dz, lz = ux * dy - uy * dx; const l = 1 / (Math.hypot(lx, ly, lz) || 1); lx *= l; ly *= l; lz *= l; const fx = ly * uz - lz * uy, fy = lz * ux - lx * uz, fz = lx * uy - ly * ux
@@ -48,8 +49,8 @@ export class Race {
     this.tr = getTrack(o.load.track); this.mySlot = o.ses.slot; const me = o.load.grid.find(g => g.slot === this.mySlot)!; this.me = makeKart(this.mySlot, me.load); const gs = { s: this.tr.length - 7 - me.pos * 5.2, lat: (me.pos % 2 ? 1 : -1) * 3.4 }; placeKart(this.me, this.tr, gs.s, gs.lat); this.me.prog = gs.s - this.tr.length; this.keep(); this.place = me.pos + 1
     this.boxCd = new Float32Array(this.tr.boxes.length); this.nutCd = new Float32Array(this.tr.nuts.length)
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const P = this.tr.P; for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]) } const S = Math.max(x1 - x0, z1 - z0); this.box = [(x0 + x1) / 2, (z0 + z1) / 2, S, 0]
-    this.hud = { visible: false, mode: o.mode, track: o.load.track, place: this.place, total: o.load.grid.length, lap: 1, laps: o.load.laps, timeMs: 0, bestLapMs: o.bestLap, lapStartMs: 0, speed: 0, speedNorm: 0, boost: 0, item: 0, itemCount: 0, itemRoll: 0, nuts: 0, driftLevel: 0, driftCharge: 0, drafting: 0, wrongWay: false, countdown: -1, startRev: 0, incoming: 0, airtime: 0, tower: [], mapKarts: [], fps: 60 }
-    for (const g of o.load.grid) { this.rows.push({ slot: g.slot, num: CHARS[g.load.char].num, name: g.name, color: paintColors(g.load.char, g.load.paint)[0], gapMs: 0, isMe: g.slot === this.mySlot, finished: false, isBot: g.bot }); this.hud.mapKarts.push({ x: 0, y: 0, color: paintColors(g.load.char, g.load.paint)[0], isMe: g.slot === this.mySlot, place: g.pos + 1 }) } this.hud.tower = this.rows.slice()
+    this.hud = { visible: false, mode: o.mode, track: o.load.track, place: this.place, total: o.load.grid.length, lap: 1, laps: o.load.laps, timeMs: 0, bestLapMs: o.bestLap, lapStartMs: 0, speed: 0, speedNorm: 0, boost: 0, item: 0, itemCount: 0, itemRoll: 0, nuts: 0, driftLevel: 0, driftCharge: 0, drafting: 0, wrongWay: false, countdown: -1, startRev: 0, incoming: 0, airtime: 0, tower: [], mapKarts: [], tags: [], fps: 60 }
+    for (const g of o.load.grid) { this.rows.push({ slot: g.slot, num: CHARS[g.load.char].num, name: g.name, color: paintColors(g.load.char, g.load.paint)[0], gapMs: 0, isMe: g.slot === this.mySlot, finished: false, isBot: g.bot }); this.hud.mapKarts.push({ x: 0, y: 0, color: paintColors(g.load.char, g.load.paint)[0], isMe: g.slot === this.mySlot, place: g.pos + 1 }); if (g.slot !== this.mySlot) this.hud.tags.push({ slot: g.slot, name: g.name, color: paintColors(g.load.char, g.load.paint)[0], isBot: g.bot, x: 0, y: 0, k: 1, a: 0, d: 0 }) } this.hud.tower = this.rows.slice()
   }
   /** punto normalizado 0..1 para minimapa */
   mapPt(x: number, z: number, o: { x: number; y: number }) { const [cx, cz, S] = this.box; o.x = .5 + (x - cx) / S * .92; o.y = .5 + (z - cz) / S * .92 }
@@ -255,6 +256,7 @@ export class Race {
   // ---------- HUD ----------
   private gapT = 0
   private fillHud(dt: number) {
+    this.tagPos()
     const h = this.hud, k = this.me, L = this.tr.length; if (h.place !== this.place) { if (this.place < h.place && this.phase === 'race' && this.t > 3) { this.o.audio.play('overtake', { vol: .5 }); const q = this.rem.find(r => r.place === this.place + 1); if (q && (q.row.name !== this.lastOv || this.t - this.ovT > 6) && this.t - this.ovT > 1.4) { this.lastOv = q.row.name; this.ovT = this.t; this.o.event({ t: 'overtake', name: q.row.name }) } } h.place = this.place }
     h.lap = Math.min(h.laps, this.lap + 1); h.timeMs = Math.max(0, this.t * 1000); if (this.phase === 'end') h.timeMs = this.finMs || (this.finMs = h.timeMs); h.lapStartMs = this.lapStart * 1000; h.bestLapMs = this.bestLap || this.o.bestLap; const sn = k.speed / BASE_SPEED; h.speed = Math.max(0, k.speed * 7.4); h.speedNorm = cl(sn, 0, 1.45); h.boost = k.boostT > 0 ? Math.min(1, k.boostT * 2) : k.cometT > 0 ? 1 : 0
     h.item = this.item; h.itemCount = this.itemN; h.itemRoll = Math.max(0, this.roll); h.nuts = k.nuts; h.driftLevel = k.driftLv; h.driftCharge = !k.drift ? 0 : k.driftLv >= 3 ? 1 : cl((k.driftT - (k.driftLv ? DRIFT_T[k.driftLv - 1] : 0)) / (DRIFT_T[k.driftLv] - (k.driftLv ? DRIFT_T[k.driftLv - 1] : 0))); h.drafting = k.draft; h.wrongWay = k.wrongT > .8; h.countdown = this.phase === 'count' ? (this.t > -3 ? Math.ceil(-this.t) : -1) : this.t >= 0 && this.t < 1 && this.phase === 'race' ? 0 : -1; h.startRev = this.phase === 'count' ? this.rev : 0; h.incoming = this.incoming; h.airtime = k.ground ? 0 : k.air; h.visible = this.phase === 'race' || (this.phase === 'count' && this.t > -3.3)
@@ -262,6 +264,19 @@ export class Race {
     let lead = -1e9; const pr = (sl: number) => { if (sl === this.mySlot) return this.lap * L + (this.tr.wrap(k.s)); const r = this.rem.find(q => q.slot === sl)!; return r.lap * L + r.s }; if (upd) for (const r of T) lead = Math.max(lead, pr(r.slot))
     for (let i = 0; i < T.length; i++) { const r = T[i], q = r.isMe ? null : this.rem.find(w => w.slot === r.slot)!; const pl = r.isMe ? this.place : q!.place; h.tower[pl - 1] = r; r.finished = r.isMe ? this.phase === 'end' : !!q!.fin; if (upd) { let g = lead - pr(r.slot); if (g > L * .9) g -= L; r.gapMs = Math.max(0, g / 40 * 1000) } const m = h.mapKarts[i]; m.place = pl; this.mapPt(r.isMe ? k.x : q!.x, r.isMe ? k.z : q!.z, m) }
     if (upd) for (let i = 1; i < h.tower.length; i++) h.tower[i].gapMs = Math.max(h.tower[i].gapMs, h.tower[i - 1].gapMs)
+  }
+  /** Proyecta los nicks de los rivales. La cámara ya está puesta en este fotograma, pero el motor aún no ha rehecho sus matrices: se usa su giro tal cual. */
+  nicks = false /* el tráiler los pide en los planos con marcador */
+  private tagPos() {
+    const c = this.o.e.cam, C = c.position, L = this.tr.length, f = 1 / Math.tan(c.fov * Math.PI / 360), tags = this.hud.tags, q0 = TQ.copy(c.quaternion).invert(), big = f / 1.376
+    for (let i = 0; i < tags.length; i++) {
+      const T = tags[i], q = this.rem[i], up = 2.35 * (1 - q.r.st.shrink * .4); T.a = 0; if (this.camFn && !this.nicks || !q.r.root.visible) continue
+      const v = TV.set(q.x + q.ux * up - C.x, q.y + q.uy * up - C.y, q.z + q.uz * up - C.z), d = T.d = v.length(), far = T.isBot ? 62 : 115; v.applyQuaternion(q0); if (v.z > -1 || d > far) continue
+      // otro tramo de pista que pasa por detrás (o por encima): cerca en el aire, lejos por la carretera
+      let s = Math.abs(q.s - this.tr.wrap(this.me.s)); if (s > L / 2) s = L - s; if (s > d + 45) continue
+      T.x = .5 - v.x / v.z * f / c.aspect * .5; T.y = .5 + v.y / v.z * f * .5; if (T.x < -.05 || T.x > 1.05 || T.y < .02 || T.y > 1) continue
+      T.k = cl(15 / d * big, T.isBot ? .66 : .78, 1); T.a = cl((far - d) / 12) * cl((d - 3.6) / 1.6)
+    }
   }
   private finMs = 0
 }

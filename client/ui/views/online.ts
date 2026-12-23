@@ -2,27 +2,17 @@ import { CHARS, TRACKS } from '../../../shared/types.ts'
 import type { LobbyPlayer, LobbyState } from '../../../shared/types.ts'
 import { icon } from '../art/icons.ts'
 import { PORTRAIT_BG, portrait } from '../art/portraits.ts'
-import { $, $$, type Ctx, type Nav, type View, esc, goBtn, h, header, ribbon } from '../core.ts'
+import { $, $$, type Ctx, type Nav, type View, esc, goBtn, h, header, nickInput, ribbon, typing } from '../core.ts'
 import { trackSvg } from './setup.ts'
 
 const ABC = 'BCDFGHJKLMNPQRSTVWXZ23456789' // el alfabeto de códigos del servidor
-
-/** El juego escucha el teclado en window: mientras se escribe, las teclas no deben salir del campo. */
-function typing(inp: HTMLInputElement, c: Ctx, ok: () => void): void {
-  inp.addEventListener('keydown', e => {
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Escape') { inp.blur(); if (e.key !== 'Escape') c.focus.move(e.key === 'ArrowUp' ? 'up' : 'down'); e.preventDefault() }
-    if (e.key === 'Enter') { ok(); e.preventDefault() }
-    e.stopPropagation()
-  })
-  inp.addEventListener('keyup', e => e.stopPropagation())
-}
 
 export function onlineView(c: Ctx): View {
   const el = h(`<section class="scr onl">
     <nav class="ribs"></nav>
     <div class="code in" style="--i:3"><span class="code-l">Entrar con código</span>
       <label class="slots tape" aria-label="Código de sala, cuatro letras">${'<b></b>'.repeat(4)}<input class="slots-i" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="go"></label></div>
-    <div class="lic in" style="--i:2"><div class="lic-h">Licencia de piloto<b class="lic-n"></b></div><div class="lic-b"><span class="lic-f"></span><div class="lic-d"><label>Nombre<input class="lic-i tape noskew" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done"></label><p class="lic-c"></p><button type="button" class="lic-x tape">Cambiar piloto</button></div></div></div></section>`)
+    <div class="lic in" style="--i:2"><div class="lic-h">Licencia de piloto<b class="lic-n"></b></div><div class="lic-b"><span class="lic-f"></span><div class="lic-d"><label>Tu nick<input class="lic-i tape noskew" maxlength="12" placeholder="Escríbelo" autocomplete="off" spellcheck="false" enterkeyhint="done"></label><p class="lic-c"></p><button type="button" class="lic-x tape">Cambiar piloto</button></div></div></div></section>`)
   const back = () => { c.host.sfx('back'); c.go('mode', -1) }
   el.prepend(header('En línea', back))
   const list = $(el, '.ribs')
@@ -31,25 +21,25 @@ export function onlineView(c: Ctx): View {
   const busy = (b: HTMLElement | null) => { el.classList.toggle('busy', !!b); $$(el, '.wait').forEach(e => e.classList.remove('wait')); b?.classList.add('wait'); clearTimeout(bt); if (b) bt = window.setTimeout(() => busy(null), 8000) }
   const q = ribbon('Partida rápida', 0, 2), r = ribbon('Crear sala', 1, 2)
   list.append(q, r)
-  c.focus.bind(q, { ok: wait(q, () => c.host.quickMatch()) })
-  c.focus.bind(r, { ok: wait(r, () => c.host.createRoom()) })
+  const name = $<HTMLInputElement>(el, '.lic-i')
+  const nick = nickInput(name, c)
+  // La primera vez sin nick se pide antes de entrar; si se insiste, se entra igual (con mando no hay teclado).
+  let asked = false
+  const named = (f: () => void) => () => { nick(); if (!c.host.playerName && !asked) { asked = true; c.host.sfx('error'); name.classList.remove('no-n'); void name.offsetWidth; name.classList.add('no-n'); c.toast('Ponte un nick: es lo que verán los demás sobre tu kart'); name.focus(); return } f() }
+  c.focus.bind(q, { ok: named(wait(q, () => c.host.quickMatch())) })
+  c.focus.bind(r, { ok: named(wait(r, () => c.host.createRoom())) })
   const goC = goBtn('Entrar', 'sm'); $(el, '.code').append(goC)
 
   const slots = $(el, '.slots'), inp = $<HTMLInputElement>(el, '.slots-i'), cells = $$(slots, 'b')
   let edit = -1
   const show = () => { cells.forEach((b, i) => { b.textContent = inp.value[i] ?? ''; b.classList.toggle('at', edit >= 0 ? i === edit : document.activeElement === inp && i === Math.min(3, inp.value.length)) }); goC.classList.toggle('off', inp.value.length < 4) }
-  const join = () => { if (inp.value.length < 4) { c.host.sfx('error'); slots.classList.remove('no'); void slots.offsetWidth; slots.classList.add('no'); c.focus.set(slots, true); return } inp.blur(); wait(goC, () => c.host.joinRoom(inp.value))() }
+  const join = () => { if (inp.value.length < 4) { c.host.sfx('error'); slots.classList.remove('no'); void slots.offsetWidth; slots.classList.add('no'); c.focus.set(slots, true); return } inp.blur(); named(wait(goC, () => c.host.joinRoom(inp.value)))() }
   inp.addEventListener('input', () => { const p = inp.value.length; inp.value = inp.value.toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g, '').slice(0, 4); edit = -1; show(); if (p >= 4 && inp.value.length === 4) { c.host.sfx('ok'); c.focus.set(goC, true) } })
   for (const e of ['focus', 'blur']) inp.addEventListener(e, () => { if (e === 'focus') c.focus.set(slots, true); show() })
   typing(inp, c, join)
   c.focus.bind(slots, { ok: () => { if (inp.value.length === 4 && edit < 0) join(); else if (c.root.classList.contains('by-ptr')) inp.focus(); else { edit = Math.min(3, inp.value.length); if (!inp.value[edit]) inp.value += ABC[0]; show() } } })
   c.focus.bind(goC, { ok: join })
 
-  const name = $<HTMLInputElement>(el, '.lic-i')
-  typing(name, c, () => name.blur())
-  name.addEventListener('change', () => { const v = name.value.trim(); if (v) c.host.setPlayerName(v); name.value = c.host.playerName })
-  c.focus.bind(name, {})
-  name.addEventListener('blur', () => name.dispatchEvent(new Event('change')))
   const chg = $(el, '.lic-x')
   c.focus.bind(chg, { ok: () => { c.host.sfx('ok'); c.flow.driverFrom = 'online'; c.go('driver') } })
   return {
