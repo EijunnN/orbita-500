@@ -50,7 +50,7 @@ export function outlinePath(p: Float32Array): string {
   return s ? s + 'Z' : ''
 }
 
-interface Bind { ok?: () => void; adj?: (d: 1 | -1) => void; focus?: () => void }
+interface Bind { /** enfocarlo ya lo elige: con el ratón hace falta clic, pasar por encima no cuenta */ pick?: boolean; ok?: () => void; adj?: (d: 1 | -1) => void; focus?: () => void }
 const binds = new WeakMap<HTMLElement, Bind>()
 
 /** Foco espacial para mando, teclado y ratón. Trabaja con offsets, así no le afectan las animaciones. */
@@ -64,7 +64,7 @@ export class Focus {
   bind(e: HTMLElement, b: Bind): void {
     binds.set(e, b)
     e.dataset.f = ''
-    e.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') this.set(e) })
+    e.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse' && !b.pick) this.set(e) })
     e.addEventListener('focus', () => this.set(e, true))
     if (b.ok) e.addEventListener('click', () => { this.set(e, true); b.ok!() })
   }

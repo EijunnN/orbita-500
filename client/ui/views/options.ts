@@ -52,6 +52,6 @@ export function howtoView(c: Ctx): View {
   const tb = $$(el, '.tb'), pn = $$(el, '.pane')
   let cur = matchMedia('(pointer: coarse)').matches ? 2 : 0
   const sel = (i: number) => { cur = (i + 4) % 4; tb.forEach((e, k) => e.classList.toggle('on', k === cur)); pn.forEach((e, k) => { e.hidden = k !== cur }) }
-  tb.forEach((e, i) => c.focus.bind(e, { focus: () => sel(i), ok: () => { c.host.sfx('move'); sel(i) } }))
+  tb.forEach((e, i) => c.focus.bind(e, { pick: true, focus: () => sel(i), ok: () => { c.host.sfx('move'); sel(i) } }))
   return { el, back, first: () => tb[cur], enter() { sel(cur) }, nav(a) { if (a !== 'tabL' && a !== 'tabR') return false; c.focus.set(tb[(cur + (a === 'tabL' ? 3 : 1)) % 4]); return true } }
 }

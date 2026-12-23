@@ -27,16 +27,16 @@ export function driverView(c: Ctx): View {
     el.style.setProperty('--k1', a); el.style.setProperty('--k2', b); el.style.setProperty('--c1', PORTRAIT_BG[l.char])
     pts.forEach((e, i) => e.classList.toggle('on', i === l.char)); kts.forEach((e, i) => e.classList.toggle('on', i === l.kart)); pns.forEach((e, i) => e.classList.toggle('on', i === l.paint))
     pns.forEach((e, i) => { const [x, y] = paintColors(l.char, i); e.style.setProperty('--a', x); e.style.setProperty('--b', y) })
-    num.textContent = p.num; nm.textContent = p.name; nm.style.fontStretch = p.name.length > 5 ? '92%' : ''; tt.textContent = p.title
+    num.textContent = p.num; nm.textContent = p.name; nm.style.fontStretch = p.name.length > 4 ? '92%' : ''; tt.textContent = p.title
     $(el, '.k-n').textContent = k.name; $(el, '.k-d').textContent = k.title; $(el, '.p-n').textContent = PAINTS[l.paint].name
     STATS.forEach(([s], i) => { bars[i].style.transform = `scaleX(${clamp((p.stats[s] + k.mod[s]) / 6, 0.09, 1)})` })
     if (from === 'char') { nameBox.classList.remove('sw'); void nameBox.offsetWidth; nameBox.classList.add('sw') }
     if (from) c.host.previewLoadout({ ...l })
   }
   const done = () => { c.host.sfx('ok'); c.host.previewLoadout({ ...l }); c.go(c.flow.mode === 'online' ? c.flow.driverFrom : 'track') }
-  pts.forEach((e, i) => c.focus.bind(e, { focus: () => { if (l.char !== i) { l.char = i; paint('char') } }, ok: () => { c.host.sfx('ok'); if (l.char !== i) { l.char = i; paint('char') } if (!coarse()) c.focus.set(kts[l.kart], true) } }))
-  kts.forEach((e, i) => c.focus.bind(e, { focus: () => { if (l.kart !== i) { l.kart = i; paint('kart') } }, ok: () => { c.host.sfx('ok'); if (l.kart !== i) { l.kart = i; paint('kart') } if (!coarse()) c.focus.set(pns[l.paint], true) } }))
-  pns.forEach((e, i) => c.focus.bind(e, { focus: () => { if (l.paint !== i) { l.paint = i; paint('paint') } }, ok: () => { c.host.sfx('ok'); if (l.paint !== i) { l.paint = i; paint('paint') } if (!coarse()) c.focus.set(go, true) } }))
+  pts.forEach((e, i) => c.focus.bind(e, { pick: true, focus: () => { if (l.char !== i) { l.char = i; paint('char') } }, ok: () => { c.host.sfx('ok'); if (l.char !== i) { l.char = i; paint('char') } if (!coarse()) c.focus.set(kts[l.kart], true) } }))
+  kts.forEach((e, i) => c.focus.bind(e, { pick: true, focus: () => { if (l.kart !== i) { l.kart = i; paint('kart') } }, ok: () => { c.host.sfx('ok'); if (l.kart !== i) { l.kart = i; paint('kart') } if (!coarse()) c.focus.set(pns[l.paint], true) } }))
+  pns.forEach((e, i) => c.focus.bind(e, { pick: true, focus: () => { if (l.paint !== i) { l.paint = i; paint('paint') } }, ok: () => { c.host.sfx('ok'); if (l.paint !== i) { l.paint = i; paint('paint') } if (!coarse()) c.focus.set(go, true) } }))
   c.focus.bind(go, { ok: done })
   const coarse = () => c.root.classList.contains('by-ptr')
   return {
@@ -83,7 +83,7 @@ export function trackView(c: Ctx): View {
   }
   const diff = (i: number) => { c.flow.diff = clamp(i, 0, 2) as 0 | 1 | 2; sgs.forEach((e, k) => { e.classList.toggle('on', k === c.flow.diff); e.setAttribute('aria-pressed', String(k === c.flow.diff)) }) }
   const start = () => { c.results = null; c.host.sfx('start'); c.host.startSolo({ mode: c.flow.mode as 'gp' | 'quick' | 'trial', track: c.flow.mode === 'gp' ? 0 : c.flow.track, difficulty: c.flow.diff }) }
-  tks.forEach((e, i) => c.focus.bind(e, { focus: () => { if (c.flow.track !== i) sel(i) }, ok: () => { if (c.root.classList.contains('by-ptr')) { c.host.sfx('ok'); sel(i) } else start() } }))
+  tks.forEach((e, i) => c.focus.bind(e, { pick: true, focus: () => { if (c.flow.track !== i) sel(i) }, ok: () => { if (c.root.classList.contains('by-ptr')) { c.host.sfx('ok'); sel(i) } else start() } }))
   sgs.forEach((e, i) => c.focus.bind(e, { ok: () => { c.host.sfx('ok'); diff(i) } }))
   c.focus.bind(go, { ok: start })
   return {

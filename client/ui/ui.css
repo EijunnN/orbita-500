@@ -132,6 +132,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 /* ---------- Piloto ---------- */
 .drv-g{position:absolute;left:calc(var(--sl) + .35rem);top:1.75rem;display:grid;grid-template-columns:repeat(2,1.72rem);gap:.2rem .2rem}
 .pt{position:relative;width:1.72rem;height:1.72rem;transition:translate .25s var(--spring)}
+.pt,.kt,.pn,.tk,.tb{cursor:pointer}@media (hover:hover){:is(.pt,.kt,.pn,.tk,.tb):not(.on):not(:disabled):hover{filter:brightness(1.1) drop-shadow(0 .06rem 0 var(--ink));z-index:2}}
 .pt::before{content:"";position:absolute;inset:0;background:var(--bg);transform:var(--k);box-shadow:inset 0 0 0 .055rem var(--ink)}
 .pt svg{position:absolute;inset:.04rem .1rem .05rem;width:calc(100% - .2rem);height:calc(100% - .09rem)}
 .pt b{position:absolute;right:-.02rem;bottom:0;font:900 .3rem/.4rem "Anybody";padding:0 .12rem;background:var(--ink);transform:var(--k)}
