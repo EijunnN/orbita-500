@@ -4,3 +4,4 @@ dist
 *.log
 orbita
 orbita.exe
+.data

@@ -1,0 +1,19 @@
+# Se une a la red del Caddy que ya sirve los demás proyectos del VPS.
+name: orbita
+services:
+  orbita:
+    build: .
+    image: orbita:latest
+    container_name: orbita
+    restart: unless-stopped
+    volumes: ["datos:/data"]
+    networks: [web]
+    cpus: 1.5
+    mem_limit: 768m
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: { driver: json-file, options: { max-size: 5m, max-file: "3" } }
+volumes: { datos: {} }
+networks: { web: { name: estrato_default, external: true } }

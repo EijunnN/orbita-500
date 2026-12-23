@@ -8,7 +8,7 @@ export const fragua: TrackDef = {
     { len: 70, turn: -35, bank: 13, w: 16, zone: 'prensas', f: [{ t: 'nuts', at: 0.35, n: 6, lat: 3 }] },
     { len: 140, turn: 120, bank: 26, dy: 2, w: 18, sl: 2, zone: 'engranajes', f: [{ t: 'items', at: 0.3, n: 5 }, { t: 'nuts', at: 0.55, n: 6, lat: -4 }] },
     { len: 52, dy: 10, g: 0.44, w: 15, sl: 0, sr: 0, surf: SURF_METAL, zone: 'rampa', f: [{ t: 'boost', at: 0.02, w: 9, len: 13 }] },
-    { len: 96, gap: true, dy: -10, g: -0.4, el: O, er: O, grav: 0.7, zone: 'crater' },
+    { len: 92, gap: true, dy: -10, g: -0.4, el: O, er: O, grav: 0.7, zone: 'crater' },
     { len: 72, dy: -10, w: 19, sl: 2, sr: 2, zone: 'basalto', f: [{ t: 'nuts', at: 0.6, n: 5 }] },
     { len: 104, turn: -88, bank: 21, w: 17, sl: 1.5, sr: 2.5, zone: 'basalto', f: [{ t: 'items', at: 0.55, n: 5 }] },
     { len: 250, turn: 232, bank: 29, dy: 6, w: 19, sl: 1, sr: 1, el: X, er: X, zone: 'crisol', f: [{ t: 'nuts', at: 0.2, n: 8, lat: 5 }, { t: 'boost', at: 0.4, lat: -5.5, w: 5 }, { t: 'items', at: 0.6, n: 5 }, { t: 'boost', at: 0.8, lat: 5, w: 5 }] },

@@ -17,5 +17,13 @@
     "puppeteer-core": "^26.3.0",
     "three-mesh-bvh": "^0.10.1",
     "typescript": "^7.1.2"
+  },
+  "scripts": {
+    "dev": "bun --watch tools/dev.ts",
+    "build": "bun tools/build.ts",
+    "compile": "bun build --compile --aot --outfile=orbita ./server/index.ts",
+    "start": "bun server/index.ts",
+    "check": "tsc --noEmit",
+    "bake": "bun tools/bake/models.ts && bun tools/bake/saturno.ts && bun tools/bake/glacial.ts && bun tools/bake/fragua.ts && bun tools/bake/kuiper.ts"
   }
 }
