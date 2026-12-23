@@ -15,7 +15,7 @@ async function job(J: (typeof JOBS)[number]) {
   try {
     const g: Page = await b.newPage(); await g.setViewport({ width: C.w, height: C.h }); g.on('pageerror', e => console.log('!', J.id, String(e).slice(0, 200))); await g.evaluateOnNewDocument(PAGE)
     const dis = !!J.dispositivos, w = (f: string) => g.waitForFunction(f, { timeout: 120000, polling: 50 })
-    if (dis) { await g.setRequestInterception(true); const h = (r: any) => r.url().endsWith('/_tr') ? r.respond({ status: 200, contentType: 'text/html', body: DISP(ORIGEN, C.q) }) : r.continue(); g.on('request', h); await g.goto(ORIGEN + '/_tr'); g.off('request', h); await g.setRequestInterception(false); await g.evaluate('TD.init()') }
+    await g.setBypassCSP(true); if (dis) { await g.setRequestInterception(true); const h = (r: any) => r.url().endsWith('/_tr') ? r.respond({ status: 200, contentType: 'text/html', body: DISP(ORIGEN, C.q) }) : r.continue(); g.on('request', h); await g.goto(ORIGEN + '/_tr'); g.off('request', h); await g.setRequestInterception(false); await g.evaluate('TD.init()') }
     else { await g.goto(`${ORIGEN}/?cap=1&q=${C.q}&dpr=${C.dpr}`); await w(`window.orbita&&orbita.ui.current==='title'`)
     await g.evaluate(`TR.init();TR.seed(${J.semilla ?? 7})`) }
     if (J.pista !== undefined) { await g.evaluate(`orbita.host.loadout=${JSON.stringify(J.yo ?? { char: 0, kart: 0, paint: 0 })};orbita.host.playerName='${J.nombre ?? 'Tú'}';orbita.host.startSolo({track:${J.pista},mode:'quick',difficulty:${J.dif ?? 0}})`); await w(`orbita.scene==='race'`); await g.evaluate(`orbita.race.demo=true;TR.seed(${J.semilla ?? 7})`) }
