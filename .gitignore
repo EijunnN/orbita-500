@@ -1,0 +1,6 @@
+node_modules
+dist
+.cap
+*.log
+orbita
+orbita.exe
