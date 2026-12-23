@@ -10,6 +10,7 @@ import { bakeAO, bakeAOP, simplify, split, writeWorld, type Part } from '../geo/
 import { DET } from '../../client/render/textures'
 import { sample } from './terrain'
 import { GL, NIEVE, COL, almohada, campo, calzada, carambano, cascadaHielo, lejana, casquete, cercha, letras, cristal, isla, racimo, xmesh } from './glacial_util'
+import { cueva as cascara, columna, type Clara } from './glacial_cueva'
 
 const quick = process.argv.includes('--quick'), t0 = performance.now(), log = (s: string) => console.log(((performance.now() - t0) / 1000).toFixed(1) + 's', s)
 const tr = getTrack(1), R = rng(41)
@@ -33,11 +34,10 @@ const canyon = (x: number, z: number) => {
 // ---------- cueva ----------
 const cS0 = z1('cueva').s0 + 16, cS1 = zEnd('cueva') - 14
 const bump = (s: number, c: number, w: number) => Math.exp(-(((s - c) / w) ** 2))
-const VEN = [330, 349, 368, 387].map(s => ({ s, l: 6.6, h: 6.2 })), GRI = [{ s: 226, l: -4, a: 0.5 }, { s: 262, l: 5, a: -0.4 }, { s: 300, l: -2, a: 0.3 }]
+/** claraboyas: tres, a propósito, repartidas por el recorrido */
+const CLA: Clara[] = [{ s: 246, l: -6, rs: 5.6, rl: 3.9 }, { s: 305, l: 1.5, rs: 5, rl: 3.3 }, { s: 365, l: -1.5, rs: 5.4, rl: 3.5 }]
 const GAL = 246                                    // galería ancha a la izquierda
 const tunel = (s: number) => { const i = tr.idx(s), aL = tr.limL(i) + 2.6 + 13 * bump(s, GAL, 24), aR = tr.limR(i) + 2.6 + 3 * bump(s, 215, 14); return { c: (aR - aL) / 2, a: (aL + aR) / 2, b: 10.2 + 1.6 * Math.sin(s * 0.09) + 4.5 * bump(s, GAL, 26) } }
-const fr = { px: 0, py: 0, pz: 0, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, w: 10 }
-const cueva = (F: any, x: number, y: number, z: number) => { let s = cl(sample(F, F.S, x, z), cS0 - 30, cS1 + 30); tr.at(s, fr); s += (x - fr.px) * fr.fx + (y - fr.py) * fr.fy + (z - fr.pz) * fr.fz; tr.at(s, fr); const dx = x - fr.px, dy = y - fr.py, dz = z - fr.pz; s += cl(dx * fr.fx + dy * fr.fy + dz * fr.fz, -4, 4); return [s, dx * fr.rx + dy * fr.ry + dz * fr.rz, dx * fr.ux + dy * fr.uy + dz * fr.uz] }
 
 // ---------- terreno ----------
 const rs0 = Math.floor(z1('rampa').s0), rs2 = Math.floor(z1('rampa2').s0)
@@ -53,12 +53,14 @@ const RIOY = (() => { let a = 0, n = 0; for (const p of RIO.slice(1)) { a += sam
 for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) {
   const q = i + j * F.nx, x = F.x0 + i * F.c, z = F.z0 + j * F.c, d = F.D[q], s = F.S[q], ins = F.In[q] > 0.5; let h = F.H[q] + (pn(x * 0.11 + 5, 1, z * 0.06) * 1.1 + pn(x * 0.05, 8, z * 0.1) * 1.3) * ss(2, 8, F.D[q])
   const k = tr.idx(s), lomo = 0.5 + 0.5 * pn(x * 0.09, 4, z * 0.09)
+  // interior: aristas y canales en las montañas, escalones de viento en los campos
+  if (ins && d > 13) { let m = 0; for (const p of PIC) m = Math.max(m, Math.exp(-(((x - p[0]) ** 2 + (z - p[1]) ** 2) / (p[3] * p[3])) * 0.9) * Math.min(1, p[2] / 30))
+    const w = pn(x * 0.02, 12, z * 0.02) * 1.5, ar = 1 - Math.abs(pn(x * 0.052 + w, 21, z * 0.052 - w)) * 2, a2 = 1 - Math.abs(pn(x * 0.12, 33, z * 0.12)) * 2, u = (h + pn(x * 0.03, 40, z * 0.03) * 5) / 5.5, fr = u - Math.floor(u), esc = (ss(0.55, 0.95, fr) - fr) * 5.5
+    h += ss(13, 26, d) * ((cl(ar) - 1) * 9 * m + (cl(a2) - 1) * 2.2 * m + esc * (0.2 + 0.5 * m) * ss(-0.1, 0.25, pn(x * 0.024, 50, z * 0.024) + m * 0.5)) }
   // lomos de nieve apartada junto al muro
   if (!inZ(k, 'cueva') && !inZ(k, 'rampa') && !inZ(k, 'rampa2')) h += (0.55 + 1.0 * lomo) * ss(0.6, 2.6, d) * ss(9, 3.5, d)
   // cañón nevado del descenso
   if (s > z1('descenso').s0 - 12 && s < z1('descenso').s1 + 24) h += (5 + 5 * lomo) * ss(3, 15, d) * ss(z1('descenso').s0 - 12, z1('descenso').s0 + 30, s) * ss(46, 26, d)
-  // cueva: baja fuera por la derecha para que las ventanas den al vacío
-  if (s > cS0 + 95 && s < cS1 + 40 && !ins) h -= 16 * ss(4, 16, d) * ss(cS0 + 95, cS0 + 120, s)
   // explanada de la grada
   const ds = tr.delta(sMeta0, s); if (!ins && (s > STAND[0][0] - 16 || s < STAND[0][1] - L + 10)) h = lerp(h, tr.P[1] - 0.7, ss(44, 30, d) * ss(0, 3, d)); void ds
   const r = rio(x, z); if (ins) h = lerp(h, RIOY + ss(-1, 0, 0), ss(7, -2, r)) 
@@ -101,45 +103,34 @@ const luzCr = (x: number, y: number, z: number, r: number, c: string, e = 0.42) 
   for (const [s, l, sc, c] of [[232, -25, 1.5, 'magenta'], [244, -28, 2.1, 'violeta'], [257, -25, 1.4, 'ambar'], [214, 15, 0.9, 'cian'], [283, -14.4, 0.7, 'magenta'], [318, -14.6, 0.8, 'ambar']] as [number, number, number, string][]) { const p = at(tr, s, l, 0), y = Math.min(H(p[0], p[2]), p[1] + 1); racimo(g3, [p[0], y, p[2]], sc, c, s, 6, 0.7); luzCr(p[0], y + 2, p[2], 9 + sc * 5, c, 0.5) }
 }
 
+// ---------- vida en las laderas: iglús, eslalon, seracs (sitios; las mallas van más abajo) ----------
+const dentro = (s: number, off: number): [number, number] => xz(s, -tr.limL(tr.idx(s)) - off)
+const IGL = ([[1506, 19, 2.9, 0.5], [1519, 25, 2.5, 0.3], [640, 17, 3, 0.2], [652, 25, 2.5, -0.4], [668, 18, 2.6, 0], [752, 20, 2.8, 0.3], [1330, 19, 3, 0.25], [1343, 27, 2.6, -0.3], [1356, 18, 2.4, 0.1], [1462, 22, 2.8, 0.2]] as [number, number, number, number][])
+  .map(([s, off, r, ry]) => { const [x, z] = dentro(s, off); return { s, off, x, z, r, ry, y: Math.min(H(x, z), H(x + r, z), H(x - r, z), H(x, z + r), H(x, z - r)) + 0.15 } }).filter(q => mask(q.x, q.z) < -5 && canyon(q.x, q.z) > 8)
+for (const q of IGL) { const M = mul(uprightAt(tr, q.s, -tr.limL(tr.idx(q.s)) - q.off, q.y, 'right'), RY(q.ry)), p = xf(M, [0, 0.8, q.r + 3]); luces.push({ x: p[0], y: p[1], z: p[2], r: 6.5, c: hex('#FF9A3C'), e: 0.3 }); ocup.push([q.x, q.r + 2.4, q.z], [p[0], 2.6, p[2]]) }
+/** pistas de eslalon A -> B; el tema dibuja las huellas con la misma ondulación */
+const PIS: [number, number, number, number][] = [[50, -108, 34, -34], [-52, -66, -158, -52]]
+const pisP = (q: number[], t: number, l: number): [number, number] => { const dx = q[2] - q[0], dz = q[3] - q[1], n = Math.hypot(dx, dz); return [q[0] + dx / n * t - dz / n * l, q[1] + dz / n * t + dx / n * l] }
+for (const q of PIS) { const n = Math.hypot(q[2] - q[0], q[3] - q[1]), pf: string[] = []; for (let t = 0; t <= n; t += 6) { const [x, z] = pisP(q, t, 0); ocup.push([x, 7, z]); if (t % 12 === 0) pf.push(H(x, z).toFixed(0)) } console.log('eslalon', pf.join(' ')) }
+const SER: [number, number, number][] = []; { const R4 = rng(77); for (let i = 0; i < 900 && SER.length < 26; i++) { const s = R4() * L, k = tr.idx(s); if (inZ(k, 'cristales') || inZ(k, 'cueva') || !tr.solid[k]) continue; const [x, z] = dentro(s, 20 + R4() * 44), sc = 1.2 + R4() * 1.5; if (sample(F, F.In, x, z) < 0.5 || mask(x, z) > -7 || canyon(x, z) < 12 || rio(x, z) < 4 || sample(F, F.D, x, z) < 16 || Math.hypot(x - EST.x, z - EST.z) < EST.r + 8 || SER.some(q => Math.hypot(q[0] - x, q[1] - z) < 24) || ocup.some(q => Math.hypot(q[0] - x, q[2] - z) < q[1] + sc * 3)) continue; SER.push([x, z, sc]); ocup.push([x, sc * 2.4, z]) } }
+
 // ---------- isla y cueva ----------
 const ck = `.cap/glacial/isla_${quick ? 'q' : 'f'}.bin`; mkdirSync('.cap/glacial', { recursive: true })
 const save = async (ms: Mesh[]) => { const b: Uint8Array[] = []; for (const m of ms) { const h = new Uint32Array([m.pos.length / 3, m.idx.length]); for (const a of [h, m.pos, m.nor, m.col, m.mat, m.idx]) b.push(new Uint8Array(a.buffer, a.byteOffset, a.byteLength).slice()) } await Bun.write(ck, new Blob(b as any)) }
 const load = async () => { const b = await Bun.file(ck).arrayBuffer(), o: Mesh[] = []; let p = 0; while (p < b.byteLength) { const [v, n] = new Uint32Array(b, p, 2); p += 8; const t = (q: number) => { const r = b.slice(p, p + q); p += q; return r }; o.push({ pos: new Float32Array(t(v * 12)), nor: new Float32Array(t(v * 12)), col: new Uint8Array(t(v * 4)), mat: new Uint8Array(t(v * 4)), idx: new Uint32Array(t(n * 4)) }) } return o }
-let isl: Mesh, cue: Mesh
-if (quick && !process.argv.includes('--isla') && existsSync(ck)) [isl, cue] = await load()
+let isl: Mesh
+if (quick && !process.argv.includes('--isla') && existsSync(ck)) [isl] = await load()
 else {
   log('isla SDF'); isl = isla(F, { pared: (x, z) => ss(34, 14, canyon(x, z)) * ss(30, 16, Math.min(Math.hypot(x - pA[0], z - pA[2]), Math.hypot(x - pB[0], z - pB[2])) / 4.5), cell: quick ? 4 : 2.3, yLo: -108, yHi: 58, mask, H, thick: (x, z, ind) => 24 + 48 * (1 - Math.exp(-Math.max(0, ind) / 38)) * (0.75 + 0.6 * fbm(x * 0.02, 2, z * 0.02, 4)) + Math.max(0, fbm(x * 0.06, 8, z * 0.06, 2)) * 26 * ss(6, 30, ind) + 20 * ss(40, 12, canyon(x, z)), strata: 5.2, ledge: 3.2, paint })
   log('isla tris ' + isl.idx.length / 3); isl = simplify(isl, (quick ? 62000 : 84000) / (isl.idx.length / 3), 0.004, { colW: 0.3, nW: 0.4 }); log('simplif. ' + isl.idx.length / 3)
-  const lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9]; for (let s = cS0 - 6; s < cS1 + 6; s += 3) for (const [l, h] of [[-46, -4], [28, -4], [0, 26]]) { const p = at(tr, s, l, h); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]) } }
-  let fest = 1, part = 0                                    // última evaluación: 0 fuera, 1 dentro
-  const f = (x: number, y: number, z: number) => {
-    const [s, la, h] = cueva(F, x, y, z), q = tunel(s), nb = fbm(x * 0.05, y * 0.05, z * 0.05, 3), nf = pn(x * 0.24, y * 0.17, z * 0.24)
-    const e = (u: number, v: number, n: number) => (Math.abs(u) ** n + Math.abs(v) ** n) ** (1 / n)
-    let din = (e((la - q.c) / q.a, h < -1 ? 0 : (h + 1) / (q.b + 1), 2.7) - 1) * Math.min(q.a, q.b) + nb * 2.4 + nf * 0.5
-    const oa = q.a + 6.5, ob = q.b + 5.2; let dout = (e((la - q.c) / oa, h < -1 ? 0 : (h + 1) / (ob + 1), 2.1) - 1) * Math.min(oa, ob) + nb * 5 + nf * 0.4
-    dout = smax(dout, Math.max(cS0 - s, s - cS1) + nb * 4 + nf * 0.6, 3)
-    for (const w of VEN) { const u = (s - w.s) / w.l, v = (h - 4.6) / w.h, l = (la - 22) / 15; din = Math.min(din, (Math.hypot(u, v, l) - 1) * w.h * 0.8 + nf * 0.5) }
-    for (const w of GRI) { const c = Math.cos(w.a), sn = Math.sin(w.a), a = s - w.s, b = la - w.l, u = (a * c + b * sn) / 9, v = (b * c - a * sn) / (1.7 + nf), t = (h - q.b - 5) / 10; din = Math.min(din, (Math.hypot(u, v, t) - 1) * 1.7) }
-    if (din > -3 && din < 3) { const vo = vor(x * 0.25, y * 0.25 + 7, z * 0.25); fest = vo[1] - vo[0]; din -= Math.max(0, 0.66 - vo[0]) * 1.9 - 0.25 }
-    let d = smax(dout, -din, 0.9); part = din < 1.2 && dout < 1 ? 1 : 0
-    // columnas entre ventanas y en la galería
-    const lr = tr.limR(tr.idx(s)); const col = (cs: number, cl0: number, r0: number) => { const t = (h - 4.5) / 6; return Math.hypot(s - cs, la - cl0) - r0 * (0.75 + 0.85 * Math.min(1.6, t * t)) + nf * 0.45 }
-    if (Math.abs(la) > 6 && h < q.b + 4 && h > -3) { let c = 1e9; for (const w of [320.5, 339.5, 358.5, 377.5, 396.5]) if (Math.abs(s - w) < 9) c = Math.min(c, col(w, lr + 3.1, 1.25)); for (const [a, b, r] of [[226, -20.5, 1.5], [238, -17, 1.2], [252, -18, 1.6], [264, -20, 1.2], [246, -31, 1.9]]) if (Math.abs(s - a) < 10) c = Math.min(c, col(a, b, r)); if (c < 8) { d = smin(d, c, 2.4); if (c < 1.5) part = 1 } }
-    return Math.max(d, -h - 3.2)
-  }
-  log('cueva'); cue = surfaceNets(f, lo, hi, quick ? 1.15 : 0.85, (p, n) => {
-    f(p[0], p[1], p[2]); const [s, la, h] = cueva(F, p[0], p[1], p[2]), v = fbm(p[0] * 0.09, p[1] * 0.12, p[2] * 0.09, 3), v2 = pn(p[0] * 0.35, p[1] * 0.35, p[2] * 0.35), q = tunel(s)
-    const dentro = part && (h < q.b + 2.5), nieve = dentro ? 0 : ss(0.1, 0.45, n[1] + v2 * 0.2)
-    let c = mixc(hex('#1CC6CE'), hex('#1E7FD8'), cl(0.35 + v * 1.8)); c = mixc(c, hex('#9FF7EA'), ss(0.0, 0.35, v2 * 0.6 + v * 0.6) * 0.75)
-    const ar = ss(0.2, 0, fest); c = mixc(c, hex('#B6FFF2'), ar * 0.6)
-    let em = dentro ? 0.36 + 0.1 * v + 0.13 * ar + 0.12 * ss(q.b * 0.5, q.b, h) : 0.12; for (const w of GRI) em = Math.max(em, 0.62 * Math.exp(-(((s - w.s) / 9) ** 2)) * ss(q.b * 0.45, q.b, h)); for (const w of VEN) em = Math.max(em, 0.46 * Math.exp(-(((s - w.s) / 8) ** 2)) * ss(6, 14, la)); em = Math.max(em, 0.5 * Math.max(bump(s, cS0, 9), bump(s, cS1, 9)) * (dentro ? 1 : 0))
-    const t = tinte(p, mixc(c, mixc(N0, N1, cl(0.4 + v)), nieve), em * (1 - nieve)); return { c: t.c, ro: lerp(0.14, 0.62, nieve), me: 1 - nieve, em: t.em, det: DET.SNOW }
-  }, { project: 1 })
-  log('cueva tris ' + cue.idx.length / 3); cue = simplify(cue, (quick ? 27000 : 33000) / (cue.idx.length / 3), 0.004, { colW: 0.4, nW: 0.5 }); log('simplif. ' + cue.idx.length / 3); await save([isl, cue])
+  await save([isl])
 }
+for (let s = cS0 + 6; s < cS1 - 4; s += 13) { const p = at(tr, s, -tr.limL(tr.idx(s)) - 0.9, 2.4); luces.push({ x: p[0], y: p[1], z: p[2], r: 7.5, c: hex('#FF9A3C'), e: 0.42 }) }
+log('cueva'); const cav = cascara({ tr, s0: cS0, s1: cS1, tunel, claras: CLA, tinte, nieve: N0 })
+for (const [s, l, r] of [[222, -16.5, 1.1], [234, -19, 1.4], [252, -20.5, 1.2], [264, -17, 1.3], [243, -29, 1.6], [214, 15.5, 1.0]] as V3[]) columna(cav.talla, tr, s, l, -3.5, cav.techo(s, l) + 1.5, r, s, tinte)
 
 // ---------- calzada ----------
-log('calzada'); const st: RoadStyle = { slab: CONC('#AFC2DA'), under: PANEL('#3B4A86', 0.45), wall: P('#EEF2F7', 0.45), wallTop: P('#F0432A', 0.4), stripe: P(C.blue, 0.42), wallH: 0.98, thick: 1.6, rib: METAL('#8C97A6') }
+log('calzada'); const st: RoadStyle = { slab: CONC('#AFC2DA'), under: PANEL('#3B4A86', 0.45), wall: P('#EEF2F7', 0.45), wallTop: P('#F0432A', 0.4), stripe: P('#3F8FD6', 0.42), wallH: 0.98, thick: 1.6, rib: METAL('#8C97A6') }
 const rd = buildRoad(tr, st), g = rd.solid, dec = new Decals()
 // nieve amontonada sobre los muros
 const bar = (i: number) => { const k = ((i % tr.n) + tr.n) % tr.n; return !!tr.solid[k] && !tr.EL[k] && !inZ(k, 'cueva') && !inZ(k, 'rampa') && !inZ(k, 'rampa2') }
@@ -262,13 +253,49 @@ const farol = (M: M4) => { g.at(M, () => { g.set(CONC('#AFC2DA')); g.cyl(0.6, 0.
 for (let s = 24; s < L; s += 38) { const k = tr.idx(s); if (!bar(k) || !bar(k + 9) || !bar(k - 9)) continue; const sd = inZ(k, 'cristales') ? 1 : -1, l = sd * ((sd > 0 ? tr.limR(k) : tr.limL(k)) + 2), [x, z] = xz(s, l); farol(uprightAt(tr, s, l, Math.min(H(x, z), at(tr, s, l, 0)[1] + 0.6) - 0.3, sd > 0 ? 'left' : 'right')) }
 // guirnaldas de luces y linternas en la cueva
 for (let s = cS0 + 6; s < cS1 - 4; s += 13) { const k = tr.idx(s), l = -tr.limL(k) - 0.9, M = frameAt(tr, s, l, 0.7, 'right'); g.at(M, () => { g.set(P(C.ink)); g.box(0.5, 1.4, 0.5, 0.1); g.set(GLOW('#FFC46A', 0.85)); g.at(T(0, 1.75, 0), () => g.sphere(0.36, 0.4, 0.36, 10, 7)); g.set(P(C.red)); g.at(T(0, 2.1, 0), () => g.cyl(0.4, 0.1, 0.25, 10)) }) }
-// carámbanos del techo de la cueva
-{ const R3 = rng(8), pone = (s: number, u: number, L0: number) => { const q = tunel(s), la = q.c + u * q.a, h = (1 - Math.abs(u) ** 2.7) ** (1 / 2.7) * (q.b + 1) - 0.4; if (h < 5.5) return; if (GRI.some(w => Math.abs(s - w.s) < 9 && Math.abs(la - w.l) < 5)) return; const n = 3 + Math.floor(R3() * 4); for (let i = 0; i < n; i++) { const a = R3() * 6.3, d = i ? 0.5 + R3() * 1.3 : 0, l = L0 * (i ? 0.25 + R3() * 0.4 : 1); carambano(g3, at(tr, s + Math.cos(a) * d, la + Math.sin(a) * d, h + 1.5), l + 1, 0.16 + l * 0.085, i * 7 + (s | 0), 0.42, i ? 5 : 7) } }
-  for (let i = 0; i < 62; i++) { const u = (R3() * 2 - 1) * 0.86; pone(lerp(cS0 + 3, cS1 - 3, R3()), u, (1.6 + R3() * 2.6) * (Math.abs(u) > 0.5 ? 1.35 : 0.9)) }
-  for (let i = 0; i < 9; i++) for (const s of [cS0 + 1.5, cS1 - 1.5]) pone(s + R3(), (i / 8 * 2 - 1) * 0.82, 1.8 + R3() * 2.4) }
+// carámbanos del techo de la cueva: colonias en las costillas y en las bocas
+{ const R3 = rng(8), pone = (s: number, l: number, L0: number) => { const h = cav.techo(s, l); if (h < 6 || CLA.some(c => Math.hypot((s - c.s) / (c.rs + 0.8), (l - c.l) / (c.rl + 0.8)) < 1)) return; const n = 3 + Math.floor(R3() * 4); for (let i = 0; i < n; i++) { const a = R3() * 6.3, d = i ? 0.5 + R3() * 1.3 : 0, q = L0 * (i ? 0.25 + R3() * 0.4 : 1); carambano(g3, at(tr, s + Math.cos(a) * d, l + Math.sin(a) * d, h + 1.6), q + 1.6, 0.17 + q * 0.085, i * 7 + (s | 0), 0.36, i ? 5 : 7) } }
+  for (let i = 0; i < 50; i++) { const s = lerp(cS0 + 4, cS1 - 4, R3()), q = tunel(s); pone(s, q.c + (R3() * 2 - 1) * 0.8 * q.a, 1.6 + R3() * 2.6) }
+  for (const c of CLA) for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; pone(c.s + Math.cos(a) * (c.rs + 1.5), c.l + Math.sin(a) * (c.rl + 1.5), 1.2 + R3() * 1.8) }
+  for (let i = 0; i < 11; i++) for (const s of [cS0 - 0.4, cS1 + 0.4]) { const q = tunel(s); pone(s, q.c + (i / 10 * 2 - 1) * 0.84 * q.a, 1.8 + R3() * 2.8) } }
 // estructura bajo las rampas y labio con luces
 for (const zn of ['rampa', 'rampa2']) { const z = z1(zn); for (let s = z.s0 + 10; s < z.s1 - 2; s += 9) { const k = tr.idx(s); for (const sd of [-1, 1]) { const a = at(tr, s, sd * (tr.W[k] / 2 - 1.2), -1.4), y = Math.min(H(a[0], a[2]), a[1] - 1) - 5; g.set(P(C.red, 0.4)); cercha(g, [a[0], y, a[2]], a, 1.1, 0.16) } g.set(METAL('#DDE6F2')); cercha(g, at(tr, s, -tr.W[k] / 2 + 1.2, -1.9), at(tr, s, tr.W[k] / 2 - 1.2, -1.9), 0.9, 0.12) } const e = z.s1 - 0.6, k = tr.idx(e - 1); for (let i = 0; i < 9; i++) { const l = (i / 8 - 0.5) * (tr.W[k] - 1); g.set(GLOW(i % 2 ? '#FFB01F' : '#7AE8FF', 0.95)); g.at(frameAt(tr, e, l, -0.55), () => g.at(T(0, 0, -0.7), () => g.box(0.9, 0.35, 0.3, 0.06))) } for (const sd of [-1, 1]) for (let i = 0; i < 16; i++) carambano(g3, at(tr, e - 1 - i * 2.4, sd * (tr.W[k] / 2 + 0.3), -0.5), 0.6 + R() * 1.6, 0.16, i) }
 const hoops: number[] = []; for (const gp of [gA, gB]) for (const t of gp === gA ? [0.16, 0.42, 0.68] : [0.24, 0.56]) { const s = lerp(gp.s0, gp.s1, t), p = at(tr, s, 0, 2.8 + Math.sin(t * 3.1) * 2.6), f = frameAt(tr, s); hoops.push(...[p[0], p[1], p[2], f[2], f[6], f[10], gp === gA ? 10 : 9.4].map(v => +v.toFixed(3))) }
+
+// ---------- iglús, eslalon, seracs y telecabina ----------
+/** iglú de bloques: cúpula interior encendida que asoma por las juntas */
+const iglu = (M: M4, r: number, seed: number) => {
+  const R5 = rng(seed), N = 13, F5 = 5; g3.crease = 0.5
+  g3.at(M, () => {
+    g3.set(GL('#FFA94E', 0, 0.55)); g3.lathe(Array.from({ length: 6 }, (_, i) => [Math.cos(i / 5 * 1.5708) * (r - 0.2), Math.sin(i / 5 * 1.5708) * (r - 0.2) * 0.92 - 0.1] as [number, number]), 12)
+    const B = (a: number, b: number, q: number): V3 => [Math.sin(a) * Math.cos(b) * q, Math.sin(b) * q * 0.92 - (b < 0.01 ? 0.5 : 0), Math.cos(a) * Math.cos(b) * q]
+    for (let j = 0; j < F5; j++) { const b0 = j / F5 * 1.36, b1 = (j + 1) / F5 * 1.36, n = j > 3 ? 8 : j > 2 ? 10 : N; for (let i = 0; i < n; i++) {
+      const a0 = (i + (j % 2) * 0.5) / n * 6.2832, a1 = a0 + 6.2832 / n, am = Math.atan2(Math.sin((a0 + a1) / 2), Math.cos((a0 + a1) / 2)); if (j < 2 && Math.abs(am) < 0.36) continue
+      const q = r + (R5() - 0.4) * 0.12, e = 0.05 / Math.cos((b0 + b1) / 2) / r * 1.6, f = 0.05 / r, c = mixc(hex('#E3EAF4'), hex('#A9C6E6'), R5() * 0.75), I = [B(a0 + e * .35, b0 + f * .35, r - 0.2), B(a1 - e * .35, b0 + f * .35, r - 0.2), B(a1 - e * .35, b1 - f * .35, r - 0.2), B(a0 + e * .35, b1 - f * .35, r - 0.2)], O = [B(a0 + e * 1.7, b0 + f * 1.7, q), B(a1 - e * 1.7, b0 + f * 1.7, q), B(a1 - e * 1.7, b1 - f * 1.7, q), B(a0 + e * 1.7, b1 - f * 1.7, q)]
+      g3.set(GL(c)); g3.quad(O[0], O[1], O[2], O[3]); for (let k = 0; k < 4; k++) { const l = (k + 1) % 4; g3.quad(I[k], I[l], O[l], O[k]) } } }
+    g3.crease = 1.4; g3.set(NIEVE); g3.at(T(0, r * 0.86, 0), () => g3.sphere(r * 0.36, r * 0.17, r * 0.36, 12, 6))
+    // túnel de entrada
+    g3.crease = 0.5; const A = (a: number, q: number, z: number): V3 => [Math.cos(a) * q, Math.sin(a) * q * 1.12 - 0.05, z], w = r * 0.42, z0 = r * 0.82, z1 = r + 1.25
+    for (let i = 0; i < 7; i++) { const a0 = i / 7 * Math.PI + 0.025, a1 = (i + 1) / 7 * Math.PI - 0.025, c = mixc(hex('#E3EAF4'), hex('#A9C6E6'), R5() * 0.7), o = w + 0.42; g3.set(GL(c)); g3.quad(A(a0, o, z0), A(a1, o, z0), A(a1, o, z1), A(a0, o, z1)); g3.quad(A(a0, o, z1), A(a1, o, z1), A(a1, w, z1), A(a0, w, z1)); g3.quad(A(a0, w, z1), A(a1, w, z1), A(a1, w, z0), A(a0, w, z0)); for (const [b, sg] of [[a0, 1], [a1, -1]] as [number, number][]) sg > 0 ? g3.quad(A(b, w, z0), A(b, o, z0), A(b, o, z1), A(b, w, z1)) : g3.quad(A(b, w, z1), A(b, o, z1), A(b, o, z0), A(b, w, z0)) }
+    for (let i = 0; i < 6; i++) { const a = 0.6 + i / 5 * 5.08; g3.crease = 1.5; g3.set(NIEVE); g3.at(T(Math.sin(a) * (r + 0.1), -0.25, Math.cos(a) * (r + 0.1)), () => g3.sphere(1.15 + R5() * 0.5, 0.5 + R5() * 0.35, 1.1 + R5() * 0.4, 7, 4)) }
+  })
+  g.at(M, () => {
+    const w = r * 0.42; g.set(GLOW('#FFB04A', 0.78)); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI, b = (i + 1) / 8 * Math.PI; g.tri([0, 0, r * 0.86], [Math.cos(a) * w, Math.sin(a) * w * 1.12, r * 0.86], [Math.cos(b) * w, Math.sin(b) * w * 1.12, r * 0.86]) }
+    const c = [C.red, C.mango, C.teal][seed % 3]; K.flag(g, [0, r * 0.98, 0], 2, c)
+    // esquís y palos clavados en la nieve
+    for (const [i, x] of [[0, r + 1.1], [1, r + 1.45]]) g.at(mul(T(x, -0.2, 1.2 + i * 0.15), RZ(i ? -0.12 : 0.08)), () => { g.set(P(c, 0.3)); g.box(0.2, 2.5, 0.07, 0.02); g.at(mul(T(0, 2.5, 0), RX(0.5)), () => g.box(0.2, 0.4, 0.07, 0.02)); g.set(P(C.white)); g.at(T(0, 1.1, 0.02), () => g.box(0.21, 0.3, 0.07, 0.01)) })
+    if (seed % 2) g.at(mul(T(-r - 1.4, -0.1, 1.6), RY(0.5)), () => { g.set(P(C.wood)); g.at(T(0, 0.35, 0), () => { for (const x of [-0.45, 0, 0.45]) g.at(T(x, 0, 0), () => g.box(0.36, 0.12, 2.6, 0.03)) }); g.set(P(C.red)); for (const x of [-0.5, 0.5]) g.tube([[x, 0.05, -1.4], [x, 0.05, 1.3], [x, 0.3, 1.75], [x, 0.7, 1.8]], 0.07, 5); g.set(P(C.teal)); g.at(T(0, 0.47, -0.5), () => g.box(0.95, 0.75, 0.9, 0.12)) })
+  })
+}
+IGL.forEach((q, i) => iglu(mul(uprightAt(tr, q.s, -tr.limL(tr.idx(q.s)) - q.off, q.y, 'right'), RY(q.ry)), q.r, i + 1))
+for (const q of PIS) { const n = Math.hypot(q[2] - q[0], q[3] - q[1]), yw = Math.atan2(q[2] - q[0], q[3] - q[1]); let i = 0
+  for (let t = 14.3; t < n - 2; t += Math.PI / 0.22, i++) { const sg = Math.sin(t * 0.22) > 0 ? 1 : -1, c = i % 2 ? '#2457E0' : C.red; for (const l of [sg * 2.6, sg * 7.4]) { const [x, z] = pisP(q, t, l), y = H(x, z); g.set(P(c, 0.35)); g.at(T(x, y - 0.6, z), () => { g.cyl(0.1, 0.1, 4, 6, 0); g.at(T(0, 4, 0), () => g.sphere(0.17, 0.17, 0.17, 7, 5)) }) }
+    const [x, z] = pisP(q, t, sg * 5), y = Math.max(...[2.6, 7.4].map(l => H(...pisP(q, t, sg * l)))); g.at(mul(T(x, y + 1.55, z), RY(yw)), () => { g.set(P(c, 0.45)); g.box(4.7, 1.3, 0.08, 0.02); g.set(P(C.white, 0.45)); g.at(T(0, 0.45, 0), () => g.box(4.74, 0.4, 0.1, 0.02)) }) }
+  // pancarta de llegada
+  const [x, z] = pisP(q, n + 1, 0), y = H(x, z); g.at(mul(T(x, y, z), RY(yw)), () => { for (const s of [-1, 1]) { g.set(P(C.mango, 0.4)); g.at(T(s * 6, -1, 0), () => g.box(0.7, 6.4, 0.7, 0.12)); K.flag(g, [s * 6, 5.4, 0], 1.8, C.red) } g.set(P(C.red, 0.4)); g.at(T(0, 3.9, 0), () => g.box(12.4, 1.5, 0.4, 0.1)); for (let i = 0; i < 16; i++) { g.set(P(i % 2 ? C.white : C.ink)); g.at(T((i - 7.5) * 0.74, 4.3 + (i % 2) * 0.0, 0.03), () => g.box(0.74, 0.7, 0.42, 0)) } }); g3.at(mul(T(x, y + 5.42, z), RY(yw)), () => almohada(g3, 12.2, 0.7, 0.45, 3)) }
+// seracs: láminas de hielo que rompen la ladera
+SER.forEach(([x, z, sc], i) => { const R6 = rng(i * 13 + 5), y = H(x, z), dx = H(x + 2, z) - H(x - 2, z), dz = H(x, z + 2) - H(x, z - 2), yw = R6() * 6.28; for (let j = 0; j < 6; j++) { const t = (j - 2.5) * 0.95 * sc, px = x + Math.cos(yw) * t + (R6() - .5) * sc, pz = z + Math.sin(yw) * t + (R6() - .5) * sc, h = sc * (2.5 + R6() * 1.9) * (1.25 - Math.abs(j - 2.5) * 0.24); cristal(g3, [px, H(px, pz) - 0.9, pz], [-dx * 0.18 + (R6() - .5) * 0.5, 1, -dz * 0.18 + (R6() - .5) * 0.5], h + 0.9, sc * (0.46 + R6() * 0.28), hex('#2A94D0'), hex('#BDF2FA'), 0.26, i * 7 + j) }
+  for (let j = 0; j < 4; j++) { const a = R6() * 6.28; g3.set(NIEVE); g3.crease = 1.5; g3.at(T(x + Math.cos(a) * sc * 1.8, H(x + Math.cos(a) * sc * 1.8, z + Math.sin(a) * sc * 1.8) - 0.3, z + Math.sin(a) * sc * 1.8), () => g3.sphere(sc * (0.7 + R6() * 0.4), sc * 0.5, sc * (0.7 + R6() * 0.4), 9, 6)) } void y })
 
 // ---------- géiseres ----------
 const montes: [number, number, number][] = [[Z('nieve')[1].s0 + 40, 1, 14], [Z('nieve')[1].s0 + 92, 1, 17], [Z('nieve')[1].s0 + 70, -1, 20], [z1('descenso').s0 + 74, 1, 22], [z1('estacion').s0 + 96, 1, 15], [Z('final')[1].s0 + 60, -1, 18], [Z('final')[1].s0 + 104, -1, 26]]
@@ -333,18 +360,19 @@ pushP('tuft', K.tuft(4, ['#6C86C8', '#E8F4FF'], 6, 0.62).mesh(), 'grass')
 
 // ---------- horneado ----------
 log('sólidos'); const solid = simplify(g.mesh(), 0.2, 0.00003, { colW: 1, nW: 0.025 }), tx = [...txt.values()].map(q => q.mesh()), ramps = rd.ramps.mesh(), nh = simplify(g3.mesh(), 0.55, 0.00006, { colW: 0.3, nW: 0.05 }); log(`sólidos ${solid.idx.length / 3} nieve/hielo ${nh.idx.length / 3} cascadas+agujas ${hielo.reduce((a, m) => a + m.idx.length / 3, 0)}`)
-const ice = mergeMesh([isl, cue, nh, ...hielo]), roadM = rd.road.mesh
-log('AO'); await bakeAOP([ice, solid, ramps, roadM], [ice, solid, ramps, roadM], { rays: quick ? 6 : 40, dist: 15, pow: 1.1, bias: 0.06 }); log('AO listo')
+const cvm = mergeMesh([cav.talla.mesh(), cav.liso.mesh()]); log('cueva tris ' + cvm.idx.length / 3)
+const ice = mergeMesh([isl, nh, ...hielo]), roadM = rd.road.mesh
+log('AO'); await bakeAOP([ice, cvm, solid, ramps, roadM], [ice, cvm, solid, ramps, roadM], { rays: quick ? 6 : 40, dist: 15, pow: 1.1, bias: 0.06 }); log('AO listo')
 /** trozos con gemelo simplificado `~1` de borde bloqueado: sin rendijas entre niveles */
 function conLod(p: Part, cell: number, ratio: number, err: number): Part[] { return split(p, cell).flatMap(q => { let r = 0; for (let k = 0; k < 3; k++) { let a = 1e9, b = -1e9; for (let i = k; i < q.mesh.pos.length; i += 3) { a = Math.min(a, q.mesh.pos[i]); b = Math.max(b, q.mesh.pos[i]) } r = Math.max(r, b - a) } const m = lejana(q.mesh, ratio, err / Math.max(r, 1)); return m.idx.length < q.mesh.idx.length * 0.8 ? [q, { ...q, name: q.name + '~1', mesh: m, far: false }] : [q] }) }
 function splitX(p: Part, cell: number): Part[] { const m = p.mesh, e = p.extra!, g2 = new Map<string, number[]>(); for (let i = 0; i < m.idx.length; i += 3) { const a = m.idx[i], k = Math.floor(m.pos[a * 3] / cell) + ',' + Math.floor(m.pos[a * 3 + 2] / cell); let l = g2.get(k); if (!l) g2.set(k, l = []); l.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]) } return [...g2].map(([k, l]) => { const map = new Map<number, number>(), idx = new Uint32Array(l.map(v => { let q = map.get(v); if (q === undefined) { q = map.size; map.set(v, q) } return q })), vs = [...map.keys()], pick = (A: any, s: number, T2: any) => { const o = new T2(vs.length * s); vs.forEach((v, i) => { for (let c = 0; c < s; c++) o[i * s + c] = A[v * s + c] }); return o }; return { ...p, name: p.name + ':' + k, mesh: { pos: pick(m.pos, 3, Float32Array), nor: pick(m.nor, 3, Float32Array), col: pick(m.col, 4, Uint8Array), mat: pick(m.mat, 4, Uint8Array), idx }, extra: { ...e, data: pick(e.data, e.size, Float32Array) } } }) }
 const rq = calzada(roadM, rd.road.extra!.data as Float32Array, rd.road.extra!.size, 0.03), rs: Part = { ...rd.road, mesh: rq.mesh, extra: { ...rd.road.extra!, data: rq.data } }; console.log('letras', tx.length, tx.reduce((a, m) => a + m.idx.length / 3, 0), 'calzada', roadM.idx.length / 3, rq.mesh.idx.length / 3)
-const parts: Part[] = [...conLod({ name: 'island', mesh: ice, mat: 'terrain', far: true }, 140, 0.11, 1.1), ...conLod({ name: 'solid', mesh: solid, mat: 'world', far: true }, 112, 0.12, 0.4), { name: 'ramps', mesh: ramps, mat: 'world' }, ...tx.map((m, i) => ({ name: 'txt:' + i, mesh: m, mat: 'world' })), ...splitX(rs, 200), rd.pads, fence, dec.part(), ...frag, ...protos]
+const parts: Part[] = [...split({ name: 'cueva', mesh: cvm, mat: 'terrain', far: true }, 64), ...conLod({ name: 'island', mesh: ice, mat: 'terrain', far: true }, 140, 0.09, 1.2), ...conLod({ name: 'solid', mesh: solid, mat: 'world', far: true }, 112, 0.095, 0.5), { name: 'ramps', mesh: ramps, mat: 'world' }, ...tx.map((m, i) => ({ name: 'txt:' + i, mesh: m, mat: 'world' })), ...splitX(rs, 200), rd.pads, fence, dec.part(), ...frag, ...protos]
 console.log('tris por grupo', Object.entries(parts.reduce((o, p) => { const k = p.name.split(':')[0] + (p.name.endsWith('~1') ? '~' : ''); o[k] = (o[k] ?? 0) + p.mesh.idx.length / 3; return o }, {} as Record<string, number>)).map(e => e.join('=')).join(' '))
 const r2 = (a: number[]) => a.map(v => +v.toFixed(2))
 // haces de luz: grietas del techo y ventanas de la cueva
-const rayos: number[] = []; const sun = nrm([0.3, 0.38, -1]); for (const w of GRI) { const p = at(tr, w.s, w.l, tunel(w.s).b + 2); rayos.push(...p, -sun[0] * 0.55, -0.95, -sun[2] * 0.55, 17, 5.5) } for (const w of VEN) { const p = at(tr, w.s, tr.limR(tr.idx(w.s)) + 7, 8.5); rayos.push(...p, -sun[0], -sun[1], -sun[2], 27, 6.5) }
+const rayos: number[] = [], claras: number[] = [], sun = nrm([0.3, 0.38, -1]); cav.claras.forEach((c, i) => { const d = nrm([-sun[0] * 0.22, -1, -sun[2] * 0.22]), f = at(tr, CLA[i].s, CLA[i].l, 0), a = c.p[1] - f[1] + 1; claras.push(c.p[0], c.p[1], c.p[2], c.r, d[0], d[1], d[2], a / -d[1]); rayos.push(c.p[0], c.p[1] + 3, c.p[2], ...d, a / -d[1] + 3, c.r) })
 const niebla: number[] = []; for (let i = 0; i < CAN.length - 1; i++) for (let q = 0; q < 5; q++) { const a = CAN[i], b = CAN[i + 1], t = (q + R()) / 5, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); if (Math.hypot(x - 25, z + 265) > 330) continue; niebla.push(x + R() * 20 - 10, -62 - R() * 22, z + R() * 20 - 10, 30 + R() * 22) }
-await writeWorld('public/gen/glacial.o5', parts, { inst, crowd, hoops, flags: K.flagsOut.map(f => { const p = xf(f.M, [f.x, f.y, f.z]); return [...r2(p), f.c] }), geis: r2(geis), rayos: r2(rayos), niebla: r2(niebla), pA: r2(pA), pB: r2(pB) })
+await writeWorld('public/gen/glacial.o5', parts, { inst, crowd, hoops, flags: K.flagsOut.map(f => { const p = xf(f.M, [f.x, f.y, f.z]); return [...r2(p), f.c] }), geis: r2(geis), rayos: r2(rayos), claras: r2(claras), pistas: PIS.flat(), cueva: [cS0, cS1], niebla: r2(niebla), pA: r2(pA), pB: r2(pB) })
 log(JSON.stringify(Object.fromEntries(Object.entries(inst).map(([k, v]) => [k, v.length / 6]))) + ' público ' + crowd.length / 4)
 void [T, ramps, cap, xf]
