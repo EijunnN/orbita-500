@@ -255,7 +255,7 @@ export function createHud(host: GameHost): Hud {
         case 'finalLap': show(evBand, 'Última vuelta'); break
         case 'lap': evLap.classList.toggle('best', e.best); $(evLap, '.el-n').textContent = fmt(e.ms); show(evLap, e.best ? 'Vuelta rápida' : `Vuelta ${e.lap}`); break
         case 'finish': $(evFin, '.ef-n').textContent = `${e.place}º`; show(evFin); break
-        case 'trick': evTrick.className = `ek ${TRK[e.level] ?? 'k1'}`; show(evTrick, e.name); break
+        case 'trick': evTrick.className = `ek ${TRK[e.level] ?? 'k1'}${e.name.length > 13 ? ' lg' : ''}`; show(evTrick, e.name); break
         case 'boost': { const b = BST[e.kind]; if (b) { evTrick.className = `ek ${e.kind === 'start' ? 'k0' : 'k3 nk'}`; show(evTrick, b) } const x = $(el, '.sp'); if (!calm.matches) x.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], SPRING); break }
         case 'hitBy': say(`${itemIcon(e.item)}<span><b>${safe(e.name)}</b> te ha dado</span>`, 'bad'); break
         case 'youHit': say(`${itemIcon(e.item)}<span>Le has dado a <b>${safe(e.name)}</b></span>`, 'good'); break

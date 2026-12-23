@@ -39,7 +39,7 @@ export class Race {
   hud: HudState; private ev: EngineVoice | null = null; private place = 1; private snapT = 0; private others: { slot: number; s: number; lat: number; speed: number }[] = []; private rows: TowerRow[] = []
   // cámara
   cam = { p: V(), t: V(), u: new THREE.Vector3(0, 1, 0), fov: 72, yaw: 0, dist: 5, shake: 0, h: 2, init: false, roll: 0, kick: 0 }; mode: 'race' | 'free' = 'race'; camFn: ((dt: number) => boolean) | null = null
-  private pulse = 0; private crowdT = 0; ghost: { r: Racer; i: number; fx: number } | null = null; rec: number[] = []; private gear = 0; private rpm = 0; cheer = 0; pulses: { x: number; y: number; z: number; t: number }[] = []; private pulseMesh!: THREE.Mesh
+  private autoT = 0; private pulse = 0; private crowdT = 0; ghost: { r: Racer; i: number; fx: number } | null = null; rec: number[] = []; private gear = 0; private rpm = 0; cheer = 0; pulses: { x: number; y: number; z: number; t: number }[] = []; private pulseMesh!: THREE.Mesh
   private jumpCam = 0; private box: [number, number, number, number]; slow = 1; ready = false; demo = false
 
   constructor(public o: RaceOpts) {
@@ -147,6 +147,7 @@ export class Race {
     for (let i = 0; i < tr.nuts.length; i++) { const c = this.nutCd[i]; if (c > 0) { this.nutCd[i] = c - DT; if (c - DT <= 0) this.fx.ntOn[i] = 1; continue } const b = tr.nuts[i], d = tr.delta(b.s, k.s); if (d > -1.6 && d < 1.6 && Math.abs(b.lat - k.lat) < 1.55 && k.h < 2.4 && k.fallT <= 0) { this.nutCd[i] = 6; this.fx.ntOn[i] = 0; this.fx.nutPop(i); if (k.nuts < 10) k.nuts++; this.o.audio.play('nut', { pitch: 1 + k.nuts * .035 }) } }
     for (let i = 0; i < this.boxCd.length; i++) if (this.boxCd[i] > 0) { this.boxCd[i] -= DT; if (this.boxCd[i] <= 0) this.fx.setBox(i, true) }
     if (this.roll > 0) { this.roll -= DT; if (this.roll <= 0) this.o.audio.play('item_get') }
+    if (this.demo && this.item && this.roll <= 0 && this.phase === 'race' && k.spinT <= 0) { if ((this.autoT += DT) > 1.4) { this.autoT = 0; this.o.ses.send({ c: 'use', back: false }) } }
     const use = inp.item && !this.prevItem, ub = inp.itemBack && !this.prevBack; this.prevItem = inp.item; this.prevBack = inp.itemBack; if ((use || ub) && this.item && this.roll <= 0 && this.phase === 'race' && k.spinT <= 0) this.o.ses.send({ c: 'use', back: ub })
     if (++this.n % 2 === 0) { this.stDv.setUint8(0, MSG_STATE); this.stDv.setInt32(1, Math.round(this.t * 1000)); writeKart(this.stDv, 5, k, this.lap, this.place, this.item, this.phase === 'end'); this.o.ses.state(this.stBuf) }
     if (this.o.mode === 'trial' && this.phase === 'race' && this.n % 6 === 0) this.rec.push(k.x, k.y, k.z, k.dx, k.dy, k.dz, k.ux, k.uy, k.uz, k.driftYaw)

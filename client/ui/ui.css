@@ -505,7 +505,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .ek{position:absolute;left:0;right:0;top:29%;text-align:center;animation:ek 1.25s linear both}
 @keyframes ek{0%{transform:scale(.3) rotate(-10deg);opacity:0;animation-timing-function:var(--spring)}26%{transform:rotate(-4deg);opacity:1}82%{transform:rotate(-4deg);opacity:1;animation-timing-function:ease-in}100%{transform:translateY(-.8rem) rotate(-4deg);opacity:0}}
 .ek .ev-t{display:block;font-size:.98rem;line-height:1.1;font-stretch:130%;-webkit-text-stroke:.2rem var(--ink);paint-order:stroke fill;color:#8AD0FF}
-.ek.k2 .ev-t{color:#FFB05C}.ek.k3 .ev-t{color:#D7A6FF}.ek.k0 .ev-t{color:#5FF0D2}
+.ek.lg .ev-t{zoom:.68}.ek.k2 .ev-t{color:#FFB05C}.ek.k3 .ev-t{color:#D7A6FF}.ek.k0 .ev-t{color:#5FF0D2}
 .ek-s{display:inline-flex;gap:.1rem;margin-top:.1rem}.ek-s i{width:.62rem;height:.2rem;background:var(--ink2);transform:var(--k);box-shadow:0 0 0 .05rem var(--ink)}
 .k1 i:nth-child(1),.k2 i:nth-child(-n+2),.k3 i{background:var(--mango)}.k0 .ek-s,.nk .ek-s{display:none}
 .ec{position:absolute;left:0;right:0;top:34%;text-align:center;animation:ec .92s linear both}
