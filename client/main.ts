@@ -127,7 +127,7 @@ function results(m: Extract<SMsg, { e: 'results' }>) {
   const R = race; if (!R) return; ctl.racing = false; const T = R.o.load.track, me = m.rows.find(r => r.slot === R.mySlot); let rec = false
   if (me && !me.dnf && R.finPlace) { const k = 't' + T; if (!bests[k] || me.ms < bests[k]) { rec = true; bests[k] = me.ms; store.set('bests', bests); if (mode === 'trial') { ghosts['t' + T] = { load: R.me.load, ms: me.ms, d: R.rec.map(v => Math.round(v * 100) / 100) as any }; store.set('ghosts', ghosts) } } if (mode === 'trial') fetch('/api/time', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: T, n: host.playerName || 'Piloto', ms: Math.round(me.ms), c: R.me.load.char }) }).catch(() => { }) }
   const rows: ResultRow[] = m.rows.map(r => { const g = R.o.load.grid.find(q => q.slot === r.slot)!; return { slot: r.slot, num: CHARS[r.char].num, name: r.name, color: paintColors(r.char, g.load.paint)[0], char: r.char, ms: r.ms, bestLapMs: r.bestLapMs, points: r.points, total: r.total, isMe: r.slot === R.mySlot, isBot: r.bot, dnf: r.dnf } })
-  ui.setResults({ rows, track: T, mode, race: m.race, races: m.races, isRecord: rec, canContinue: mode === 'gp' ? m.race + 1 < m.races : true }); ui.show('results'); audio.music('results', { fade: .6 })
+  ui.setResults({ rows, track: T, mode, race: m.race + 1, races: m.races, isRecord: rec, canContinue: mode === 'gp' ? m.race + 1 < m.races : true }); ui.show('results'); audio.music('results', { fade: .6 })
 }
 
 // ---------- regulador de 60 fps ----------
