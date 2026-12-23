@@ -206,7 +206,7 @@ vec3 gt(vec3 x){const float P=1.,a=1.02,m=.22,l=.4,c=1.28,b=0.;
   vec3 w0=1.-smoothstep(0.,m,x),w2=step(m+l0,x),w1=1.-w0-w2;
   vec3 T=m*pow(max(x/m,1e-5),vec3(c))+b,S=P-(P-S1)*exp(CP*(x-S0)),Li=m+a*(x-m);return T*w0+Li*w1+S*w2;}
 float lu(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
-vec3 rd(vec2 u){return texture(t,u).rgb;}
+vec3 rd(vec2 u){return min(texture(t,u).rgb,vec3(400.));}
 void main(){
   vec2 d=vUv-ctr;vec3 c;
   #if FQ>1
