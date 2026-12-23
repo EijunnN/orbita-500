@@ -56,5 +56,5 @@ console.log('duración', t.toFixed(2)); const wav = `${OUT}audio.wav`
 console.log(mixTrailer({ seconds: t, out: wav, lufs: -14, music: [{ file: 'saturno', at: 0, gain: 1.15, fadeOut: 1.4 }, { file: 'saturno_x', at: 36 * BAR, offset: 36 * BAR, gain: 1, fadeOut: 1.4 }], events: ev, engines: [...eng.values()] }))
 writeFileSync(`${OUT}lista.txt`, ORDEN.map(id => `file '${id}.mp4'`).join('\n'))
 const salida = modo === 'final' ? 'trailer/orbita500-trailer.mp4' : `${OUT}previa.mp4`; mkdirSync('trailer', { recursive: true })
-Bun.spawnSync(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-i', `${OUT}lista.txt`, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', modo === 'final' ? 'slow' : 'veryfast', '-crf', modo === 'final' ? '16' : '22', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-shortest', salida], { stderr: 'inherit' })
+Bun.spawnSync(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-i', `${OUT}lista.txt`, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', modo === 'final' ? 'slow' : 'veryfast', '-crf', modo === 'final' ? '21' : '22', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-shortest', salida], { stderr: 'inherit' })
 console.log('→', salida, ((Date.now() - t0) / 1000).toFixed(0), 's')
