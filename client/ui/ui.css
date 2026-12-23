@@ -502,7 +502,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .eb-s{position:absolute;left:0;right:0;top:-.4rem;bottom:-.4rem;background:var(--red);box-shadow:0 0 0 .06rem var(--ink)}
 .eb-s::after{content:"";position:absolute;inset:.11rem 0;background:var(--chk) 0 0/.3rem .3rem}
 .eb-t{position:absolute;inset:0;text-align:center;font-size:1.04rem;line-height:1.36rem;color:var(--ink);font-stretch:140%;letter-spacing:-.01em;white-space:nowrap}
-.ek{position:absolute;left:0;right:0;top:23%;text-align:center;animation:ek 1.25s linear both}
+.ek{position:absolute;left:0;right:0;top:29%;text-align:center;animation:ek 1.25s linear both}
 @keyframes ek{0%{transform:scale(.3) rotate(-10deg);opacity:0;animation-timing-function:var(--spring)}26%{transform:rotate(-4deg);opacity:1}82%{transform:rotate(-4deg);opacity:1;animation-timing-function:ease-in}100%{transform:translateY(-.8rem) rotate(-4deg);opacity:0}}
 .ek .ev-t{display:block;font-size:.98rem;line-height:1.1;font-stretch:130%;-webkit-text-stroke:.2rem var(--ink);paint-order:stroke fill;color:#8AD0FF}
 .ek.k2 .ev-t{color:#FFB05C}.ek.k3 .ev-t{color:#D7A6FF}.ek.k0 .ev-t{color:#5FF0D2}
@@ -604,7 +604,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .hud .pl{left:calc(var(--sl) + 2.2rem);bottom:auto;top:var(--st);height:1.4rem;width:3rem}.pl-n{font-size:1.6rem;line-height:1.24rem;height:1.24rem;width:1.42rem}.pl-o{left:1.44rem;bottom:.54rem;font-size:.8rem}.pl-t{left:1.5rem;bottom:.14rem;font-size:.38rem}.pl-n,.pl-o{-webkit-text-stroke-width:.16rem}
 .st{top:-.1rem;transform:translateY(-110%) scale(.8);transform-origin:50% 0}.st.on{transform:scale(.8)}
 .fd,.el{top:14%}.eb{top:15%;height:1.1rem}.eb-t{font-size:.8rem;line-height:1.06rem}.ef-c,.ef-p{scale:1}
-.hud .ek{top:26%}.ek .ev-t{font-size:.74rem}.ec .ev-t{font-size:2.2rem}
+.hud .ek{top:31%}.ek .ev-t{font-size:.74rem}.ec .ev-t{font-size:2.2rem}
 .lo{width:3rem;margin-left:-1.5rem}.is-touch .df{right:50%;margin-right:-1.3rem;bottom:calc(var(--sb) + .48rem)}
 .ww{font-size:.46rem;height:1rem}
 }
