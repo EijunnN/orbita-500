@@ -81,7 +81,7 @@ export const WORLD_V = /* glsl */`
 in vec4 aCol;in vec4 aMat;
 out vec3 vP;centroid out vec3 vN;centroid out vec4 vC;flat out vec4 vM;
 #ifdef INST
-in vec4 aTint;
+in vec4 aTint;flat out float vFd;
 #endif
 #ifdef WIND
 uniform float uTime;uniform float uWind;
@@ -96,7 +96,7 @@ void main(){
     p.x+=sw;p.z+=sw*.6;p+=n*sin(uTime*3.1+p.x*2.+p.y*1.7+ph)*.02*uWind*aMat.z;
   #endif
   mat3 m=mat3(instanceMatrix);vec3 s=vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));
-  p=(instanceMatrix*vec4(p,1.)).xyz;n=m*(n/s);vC.rgb*=aTint.rgb;
+  p=(instanceMatrix*vec4(p,1.)).xyz;n=m*(n/s);vC.rgb*=aTint.rgb;vFd=aTint.w;
   #endif
   vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*n);
   gl_Position=projectionMatrix*viewMatrix*w;
@@ -105,9 +105,15 @@ export const WORLD_F = /* glsl */`
 in vec3 vP;centroid in vec3 vN;centroid in vec4 vC;flat in vec4 vM;
 layout(location=0) out vec4 o;
 uniform sampler2DArray uDet;uniform float uDetS[16];uniform float uDetN[16];
+#ifdef INST
+flat in float vFd;
+#endif
 ${LIGHT_PARS}
 ${NOISE}
 void main(){
+  #ifdef FADE
+  if(vFd<1.){float q=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(vFd>=0.?q>vFd:q<=-vFd)discard;}
+  #endif
   vec3 N=normalize(vN);
   #ifdef DOUBLE
   if(!gl_FrontFacing)N=-N;

@@ -71,7 +71,7 @@ export function tires(g: G, n: number, h: number, c1: string, c2: string) { for 
 export function board(g: G, w: number, h: number, y: number, c = C.cream) { g.set(METAL('#CFC8BC')); for (const x of [-w / 2 + 0.6, w / 2 - 0.6]) { g.at(T(x, 0, -0.18), () => g.box(0.24, y + h, 0.24, 0.03)); beam(g, [x, 0, -1.5], [x, y + h * 0.6, -0.2], 0.14) } g.set(PANEL(c)); g.at(T(0, y - 0.12, 0), () => g.box(w + 0.3, h + 0.24, 0.16, 0.04)) }
 
 // ---------- vegetación ----------
-export function palm(seed: number, o: { h?: number; trunk?: string; leaf?: [string, string]; fr?: number } = {}): { wood: G; leaf: G } {
+export function palm(seed: number, o: { h?: number; trunk?: string; leaf?: [string, string]; fr?: number; segs?: number } = {}): { wood: G; leaf: G } {
   const R = rng(seed), h = o.h ?? 8.5, w = new G(), l = new G(), bend = 0.9 + R() * 1.6, dir = R() * 6.28, pt = (t: number): V3 => [Math.cos(dir) * bend * t * t, h * t, Math.sin(dir) * bend * t * t]
   w.crease = 0.75; const seg = 13
   for (let i = 0; i < seg; i++) { const a = pt(i / seg), b = pt((i + 1) / seg), r = 0.34 * (1 - i / seg * 0.52) + (i === 0 ? 0.14 : 0); w.set(mt(mixc(hex(o.trunk ?? '#9C6B4A'), hex('#D8A878'), (i % 2) * 0.35 + R() * 0.12), 0.8, 0, 0, DET.BARK)); w.at(basis([1, 0, 0], nrm(sub(b, a)), nrm(cross([1, 0, 0], nrm(sub(b, a)))), a), () => w.lathe([[r * 0.86, 0], [r * 1.12, len(sub(b, a)) * 0.82], [r * 0.8, len(sub(b, a))]], 9)) }
@@ -79,7 +79,7 @@ export function palm(seed: number, o: { h?: number; trunk?: string; leaf?: [stri
   l.crease = 0.9
   w.set(mt('#E08A2C', 0.45, 0, 0, DET.PAINT)); for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.3; w.at(T(top[0] + Math.cos(a) * 0.34, top[1] - 0.32 - (i % 2) * 0.12, top[2] + Math.sin(a) * 0.34), () => w.sphere(0.23, 0.26, 0.23, 9, 7)) }
   for (let i = 0; i < n; i++) {
-    const a = i / n * 6.2832 + R() * 0.4, L = 3.7 + R() * 0.9, up = i % 3 === 0 ? 1.25 : i % 3 === 1 ? 0.65 : 0.12, dx = Math.cos(a), dz = Math.sin(a), m = 11
+    const a = i / n * 6.2832 + R() * 0.4, L = 3.7 + R() * 0.9, up = i % 3 === 0 ? 1.25 : i % 3 === 1 ? 0.65 : 0.12, dx = Math.cos(a), dz = Math.sin(a), m = o.segs ?? 11
     const q = (t: number): V3 => [top[0] + dx * L * (t * 0.98), top[1] + up * L * t * 0.62 - L * 0.68 * t * t * (0.8 + (1.25 - up) * 0.25), top[2] + dz * L * (t * 0.98)], sx: V3 = [-dz, 0, dx]
     for (let k = 0; k < m; k++) {
       const t0 = 0.08 + k / m * 0.92, t1 = 0.08 + (k + 0.62) / m * 0.92, A = q(t0), B = q(t1), wd = 0.95 * Math.sin(Math.min(1, t0 * 1.15 + 0.12) * Math.PI * 0.92) + 0.1, c0 = mixc(hex(ca), hex(cb), t0 * 0.5 + R() * 0.16), c1 = mixc(hex(ca), hex(cb), 0.55 + t0 * 0.45); const tm = mt(c0, 0.5, 0, 0.5 + t0 * 0.5, DET.PAINT)
@@ -90,7 +90,7 @@ export function palm(seed: number, o: { h?: number; trunk?: string; leaf?: [stri
   return { wood: w, leaf: l }
 }
 /** árbol de copa en nubes con hojas de geometría real */
-export function puffy(seed: number, o: { h?: number; r?: number; c: [string, string, string]; trunk?: string; blobs?: number; leaves?: number }): { wood: G; leaf: G } {
+export function puffy(seed: number, o: { h?: number; r?: number; c: [string, string, string]; trunk?: string; blobs?: number; leaves?: number; lod?: number }): { wood: G; leaf: G } {
   const R = rng(seed), h = o.h ?? 6, r = o.r ?? 2.6, w = new G(), l = new G(); w.crease = 0.8
   const [c0, c1, c2] = o.c.map(hex), bl: { c: V3; r: number }[] = [{ c: [0, h, 0], r }]
   const nb = o.blobs ?? 5; for (let i = 0; i < nb; i++) { const a = i / nb * 6.283 + R() * 0.7, q = r * (0.72 + R() * 0.2); bl.push({ c: [Math.cos(a) * q, h - r * 0.32 + (R() - 0.4) * r * 0.75, Math.sin(a) * q], r: r * (0.52 + R() * 0.2) }) }
@@ -98,15 +98,15 @@ export function puffy(seed: number, o: { h?: number; r?: number; c: [string, str
   w.set(mt(o.trunk ?? '#7A4B38', 0.85, 0, 0, DET.BARK)); const pts: V3[] = []; for (let i = 0; i <= 6; i++) pts.push([Math.sin(i * 0.8 + seed) * 0.16 * i / 3, i / 6 * h * 0.95, Math.cos(i * 0.7 + seed) * 0.14 * i / 3]); w.tube(pts, t => 0.42 * (1 - t * 0.55) + Math.max(0, 0.32 - t * 2.2), 9)
   for (let i = 1; i < 4; i++) w.tube([[0, h * 0.42, 0], add([0, h * 0.55, 0], bl[i].c, 0.28), [bl[i].c[0] * 0.8, bl[i].c[1] - 0.2, bl[i].c[2] * 0.8]], t => 0.17 * (1 - t * 0.5), 6)
   // núcleo oscuro
-  l.crease = 3; for (const b of bl) { l.set(mt(mixc(c0, [0, 0, 0], 0.25), 0.8, 0, 0.3, DET.LEAF)); l.at(T(...b.c), () => l.sphere(b.r * 0.9, b.r * 0.86, b.r * 0.9, 9, 6)) }
+  const lod = o.lod ?? 0; l.crease = 3; for (const b of bl) { const hb = Math.max(0, Math.min(1, (b.c[1] - h + r) / (2 * r))); l.set(mt(lod > 1 ? mixc(mixc(c0, c1, 0.45 + hb * 0.5), c2, hb * 0.18) : lod ? mixc(c0, c1, 0.12) : mixc(c0, [0, 0, 0], 0.25), 0.8, 0, 0.3, DET.LEAF)); const e = lod > 1 ? 1.02 : 0.9; l.at(T(...b.c), () => l.sphere(b.r * e, b.r * e * 0.95, b.r * e, [9, 7, 6][lod], [6, 5, 4][lod])) }
   const N = o.leaves ?? 420, y0 = h - r * 1.1, y1 = h + r * 1.25; let k = 0
   const inside = (p: V3, me: number) => bl.some((b, i) => i !== me && Math.hypot(p[0] - b.c[0], p[1] - b.c[1], p[2] - b.c[2]) < b.r * 0.88)
   leafN.length = 0
   for (let i = 0; k < N && i < N * 6; i++) {
     const bi = Math.floor(R() * bl.length), b = bl[bi], u = R() * 2 - 1, a = R() * 6.283, s = Math.sqrt(1 - u * u), n: V3 = [Math.cos(a) * s, u, Math.sin(a) * s]; if (n[1] < -0.55) continue; const p = add(b.c, n, b.r * (0.9 + R() * 0.14)); if (inside(p, bi)) continue; k++
-    const t = nrm(cross(n, [R() - 0.5, R() - 0.2, R() - 0.5])), v = cross(n, t), z = r * (0.2 + R() * 0.12), lift = 0.35 + R() * 0.5, tip = add(add(p, t, z * 1.25), n, z * lift), L1 = add(add(p, t, z * 0.5), v, z * 0.48), L2 = add(add(p, t, z * 0.5), v, -z * 0.48), md = add(add(p, t, z * 0.52), n, z * lift * 0.75)
+    const t = nrm(cross(n, [R() - 0.5, R() - 0.2, R() - 0.5])), v = cross(n, t), z = r * (0.2 + R() * 0.12) * [1, 1.35, 2][lod], lift = 0.35 + R() * 0.5, tip = add(add(p, t, z * 1.25), n, z * lift), L1 = add(add(p, t, z * 0.5), v, z * 0.48), L2 = add(add(p, t, z * 0.5), v, -z * 0.48), md = add(add(p, t, z * 0.52), n, z * lift * 0.75)
     const hh = Math.max(0, Math.min(1, (p[1] - y0) / (y1 - y0))), cA = mixc(mixc(c0, c1, hh * 1.1 + R() * 0.25), c2, Math.max(0, hh - 0.55) * 1.4 * R() + (R() < 0.07 ? 0.5 : 0)); const mm = mt(cA, 0.55, 0, 0.8, DET.PAINT); l.set(mm); const dk = mixc(cA, c0, 0.35)
-    l.tri(p, L2, md, [dk, cA, cA]); l.tri(p, md, L1, [dk, cA, cA]); l.tri(L2, tip, md, [cA, cA, cA]); l.tri(md, tip, L1, [cA, cA, cA]); for (let q = 0; q < 4; q++) leafN.push({ t: l.tris - 4 + q, n: nrm(add(n, nrm(sub(p, [0, h - r * 0.4, 0])), 0.8)) })
+    if (lod) { l.tri(p, L2, tip, [dk, cA, cA]); l.tri(p, tip, L1, [dk, cA, cA]) } else { l.tri(p, L2, md, [dk, cA, cA]); l.tri(p, md, L1, [dk, cA, cA]); l.tri(L2, tip, md, [cA, cA, cA]); l.tri(md, tip, L1, [cA, cA, cA]) } const nt = lod ? 2 : 4; for (let q = 0; q < nt; q++) leafN.push({ t: l.tris - nt + q, n: nrm(add(n, nrm(sub(p, [0, h - r * 0.4, 0])), 0.8)) })
   }
   ;(l as any).leafN = leafN.slice(); return { wood: w, leaf: l }
 }

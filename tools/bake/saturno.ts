@@ -5,7 +5,7 @@ import { G, mt, hex, mixc, T, S, RY, RX, RZ, mul, xf, type V3, type M4, type Mes
 import * as K from '../geo/kit'
 import { C, P, PANEL, METAL, CONC, GLOW } from '../geo/kit'
 import { cl, fbm, lerp, pn, rng, ss, surfaceNets, vor, smax, smin } from '../geo/sdf'
-import { bakeAO, bakeAOP, simplify, split, writeWorld, type Part } from '../geo/pack'
+import { bakeAO, bakeAOP, simplify, split, splitLod, writeWorld, type Part } from '../geo/pack'
 import { DET } from '../../client/render/textures'
 const quick = process.argv.includes('--quick'), t0 = performance.now(), log = (s: string) => console.log(((performance.now() - t0) / 1000).toFixed(1) + 's', s)
 const tr = getTrack(0), R = rng(77)
@@ -154,17 +154,18 @@ tryN(quick ? 20000 : 90000, (x, z) => { const d = sample(F, F.D, x, z); if (d < 
 // protos
 const protos: Part[] = [], pushP = (n: string, m: Mesh, mat: string) => protos.push({ name: 'proto:' + n, mesh: m, mat, unit: true })
 const leafFix = (l: G) => { const m = l.mesh(); return m }
-const tree = (n: string, t: { wood: G; leaf: G }, lod: { wood: G; leaf: G } | null) => { const w = t.wood.mesh(), l = leafMesh(t.leaf); bakeAO([w, l], [w, l], { rays: 24, dist: 2.4, pow: 0.8 }); pushP(n + ':wood', w, 'inst'); pushP(n + ':leaf', l, 'leaf'); if (lod) { const w2 = lod.wood.mesh(), l2 = leafMesh(lod.leaf); bakeAO([w2, l2], [w2, l2], { rays: 24, dist: 2.4, pow: 0.8 }); pushP(n + ':wood1', simplify(w2, 0.4, 0.1), 'inst'); pushP(n + ':leaf1', l2, 'leaf') } }
+type Tr = { wood: G; leaf: G }
+const tree = (n: string, ...lods: [Tr, number][]) => lods.forEach(([t, k], i) => { const w = t.wood.mesh(), l = leafMesh(t.leaf), L = i || ''; bakeAO([w, l], [w, l], { rays: 24, dist: 2.4, pow: 0.8 }); pushP(n + ':wood' + L, k < 1 ? simplify(w, k, 0.25) : w, 'inst'); pushP(n + ':leaf' + L, l, 'leaf') })
 function leafMesh(l: G): Mesh { const ln = (l as any).leafN as { t: number; n: V3 }[] | undefined; if (!ln) return leafFix(l); // normales de volumen para hojas
   const nt = l.tris, map = new Map(ln.map(q => [q.t, q.n])); const pos: number[] = [], nor: number[] = [], col: number[] = [], mat: number[] = [], idx: number[] = []; const core = new G(); core.crease = 3
   for (let t = 0; t < nt; t++) { const n = map.get(t); for (let k = 0; k < 3; k++) { const a = t * 9 + k * 3, c = (t * 3 + k) * 4; pos.push(l.p[a], l.p[a + 1], l.p[a + 2]); if (n) nor.push(...n); else { const b = t * 9, u = [l.p[b + 3] - l.p[b], l.p[b + 4] - l.p[b + 1], l.p[b + 5] - l.p[b + 2]], v = [l.p[b + 6] - l.p[b], l.p[b + 7] - l.p[b + 1], l.p[b + 8] - l.p[b + 2]], q = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], L = Math.hypot(...q) || 1; nor.push(q[0] / L, q[1] / L, q[2] / L) } col.push(...[0, 1, 2].map(i => Math.round(cl(l.c[c + i]) * 255)), 255); mat.push(Math.round(l.m[c] * 255), 0, Math.round(l.m[c + 2] * 255), l.m[c + 3]); idx.push(idx.length) } }
   return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Uint8Array(col), mat: new Uint8Array(mat), idx: new Uint32Array(idx) } }
-for (let i = 0; i < 3; i++) tree('palm' + i, K.palm(i * 7 + 3, { h: 7.5 + i * 1.4 }), K.palm(i * 7 + 3, { h: 7.5 + i * 1.4, fr: 7 }))
+for (let i = 0; i < 3; i++) tree('palm' + i, [K.palm(i * 7 + 3, { h: 7.5 + i * 1.4 }), 1], [K.palm(i * 7 + 3, { h: 7.5 + i * 1.4, segs: 7 }), .4], [K.palm(i * 7 + 3, { h: 7.5 + i * 1.4, segs: 4 }), .12])
 const CA: [string, string, string] = ['#1F6E4A', '#3FA24A', '#C3DB55'], CB: [string, string, string] = ['#B8402E', '#F08A2C', '#FFD35A'], CC: [string, string, string] = ['#B03A74', '#FF7DA8', '#FFD0D8']
-for (const [n, c, h, r, s] of [['treeA', CA, 6.4, 2.8, 4], ['treeB', CB, 7.2, 2.5, 9], ['treeC', CC, 5.6, 3, 15]] as [string, [string, string, string], number, number, number][]) tree(n, K.puffy(s, { c, h, r, leaves: 460 }), K.puffy(s, { c, h, r, leaves: 110 }))
-for (let i = 0; i < 2; i++) tree('bush' + i, K.puffy(20 + i, { c: i ? CB : CA, h: 0.75, r: 0.72, blobs: 4, leaves: 90 }), null)
+for (const [n, c, h, r, s] of [['treeA', CA, 6.4, 2.8, 4], ['treeB', CB, 7.2, 2.5, 9], ['treeC', CC, 5.6, 3, 15]] as [string, [string, string, string], number, number, number][]) tree(n, [K.puffy(s, { c, h, r, leaves: 460 }), 1], [K.puffy(s, { c, h, r, leaves: 230, lod: 1 }), .35], [K.puffy(s, { c, h, r, leaves: 60, lod: 2 }), .1])
+for (let i = 0; i < 2; i++) { const b = { c: i ? CB : CA, h: 0.75, r: 0.72, blobs: 4 }; tree('bush' + i, [K.puffy(20 + i, { ...b, leaves: 90 }), .5], [K.puffy(20 + i, { ...b, leaves: 50, lod: 1 }), .1], [K.puffy(20 + i, { ...b, leaves: 16, lod: 2 }), .05]) }
 const rock = (seed: number) => { const f = (x: number, y: number, z: number) => { const v = vor(x * 0.9 + seed * 7, y * 0.9, z * 0.9), v2 = vor(x * 2.3 + seed, y * 2.3 + 4, z * 2.3); return Math.hypot(x / 1.25, y / (0.85 + seed * .13), z) - 1.05 + (v[2] - 0.5) * 0.42 - Math.min(0.12, (v[1] - v[0])) * 1.2 + 0.1 + (v2[2] - .5) * 0.1 + fbm(x * 2, y * 2 + seed, z * 2, 3) * 0.12 }; const m = surfaceNets(f, [-2.2, -1.6, -2.2], [2.2, 2.2, 2.2], 0.09, (p, n) => ({ c: mixc(mixc(ST[(seed * 2) % 5], ST[(seed * 2 + 1) % 5], cl(0.5 + pn(p[0] * 1.4, p[1] * 3, p[2] * 1.4) * 1.4)), GR[1], ss(0.6, 0.9, n[1] + pn(p[0] * 3, 1, p[2] * 3) * .3) * 0.8), ro: 0.78, me: 0, em: 0, det: DET.ROCK }), { project: 1 }); const s = simplify(m, 0.05, 0.05); bakeAO([s], [s], { rays: 24, dist: 1.2 }); return s }
-for (let i = 0; i < 3; i++) pushP('rock' + i, rock(i), 'inst')
+for (let i = 0; i < 3; i++) { const m = rock(i); pushP('rock' + i + ':r', m, 'inst'); pushP('rock' + i + ':r1', simplify(m, 0.3, 0.3), 'inst'); pushP('rock' + i + ':r2', simplify(m, 0.08, 0.8), 'inst') }
 pushP('tuft', K.tuft(4, ['#4E8F2C', '#C4DD58'], 7, 0.62).mesh(), 'grass')
 { const f = K.tuft(9, ['#4E8F2C', '#9CCB4A'], 4, 0.5); const Rf = rng(5); for (let i = 0; i < 3; i++) { const a = i * 2.1, x = Math.cos(a) * 0.16, z = Math.sin(a) * 0.16, h = 0.5 + i * 0.09; f.set(mt('#5C9A33', 0.6, 0, 1)); f.tri([x - 0.015, 0, z], [x + 0.015, 0, z], [x, h, z]); const col = ['#FF7DA8', '#FFB01F', '#FFF3D6'][i]; for (let k = 0; k < 5; k++) { const b = k * 1.257, b2 = b + 0.55; f.set(mt(col, 0.5, 0, 1)); f.tri([x, h, z], [x + Math.cos(b2) * 0.15, h + 0.04, z + Math.sin(b2) * 0.15], [x + Math.cos(b) * 0.15, h + 0.04, z + Math.sin(b) * 0.15]) } } pushP('flower', f.mesh(), 'grass') }
 
@@ -174,7 +175,7 @@ const roadM = rd.road.mesh; log('AO')
 // arboles como oclusores baratos: discos
 await bakeAOP([isl, solid, ramps, roadM], [isl, solid, ramps, roadM], { rays: quick ? 16 : 40, dist: 16, pow: 1.15, bias: 0.06 }); log('AO listo')
 const parts: Part[] = [
-  ...split({ name: 'island', mesh: isl, mat: 'terrain', far: true }, 130), ...split({ name: 'solid', mesh: solid, mat: 'world', far: true }, 110), { name: 'ramps', mesh: ramps, mat: 'world' },
+  ...split({ name: 'island', mesh: isl, mat: 'terrain', far: true }, 130), ...splitLod({ name: 'solid', mesh: solid, mat: 'world', far: true }, 90), { name: 'ramps', mesh: ramps, mat: 'world' },
   ...splitX(rd.road, 130), rd.pads, fence, dec.part(), water, ...falls, ...protos,
 ]
 function splitX(p: Part, cell: number): Part[] { const m = p.mesh, e = p.extra!, g2 = new Map<string, number[]>(); for (let i = 0; i < m.idx.length; i += 3) { const a = m.idx[i], k = Math.floor(m.pos[a * 3] / cell) + ',' + Math.floor(m.pos[a * 3 + 2] / cell); let l = g2.get(k); if (!l) g2.set(k, l = []); l.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]) } return [...g2].map(([k, l]) => { const map = new Map<number, number>(), idx = new Uint32Array(l.map(v => { let q = map.get(v); if (q === undefined) { q = map.size; map.set(v, q) } return q })), vs = [...map.keys()], pick = (A: any, s: number, T2: any) => { const o = new T2(vs.length * s); vs.forEach((v, i) => { for (let c = 0; c < s; c++) o[i * s + c] = A[v * s + c] }); return o }; return { ...p, name: p.name + ':' + k, mesh: { pos: pick(m.pos, 3, Float32Array), nor: pick(m.nor, 3, Float32Array), col: pick(m.col, 4, Uint8Array), mat: pick(m.mat, 4, Uint8Array), idx }, extra: { ...e, data: pick(e.data, e.size, Float32Array) } } }) }

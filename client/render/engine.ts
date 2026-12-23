@@ -67,7 +67,7 @@ export class Engine {
   /** material del mundo con variantes */
   mat(o: { inst?: boolean; wind?: boolean; leaf?: boolean; macro?: boolean; double?: boolean } = {}) {
     const d: Record<string, any> = { SHQ: this.q.tier >= 1 ? 2 : 1, DETQ: this.q.det }
-    if (o.inst) d.INST = 1; if (o.wind) d.WIND = 1; if (o.leaf) d.LEAF = 1; if (o.macro) d.MACRO = 1; if (o.double) d.DOUBLE = 1
+    if (o.inst) { d.INST = 1; if (this.q.tier >= 2) d.FADE = 1 } if (o.wind) d.WIND = 1; if (o.leaf) d.LEAF = 1; if (o.macro) d.MACRO = 1; if (o.double) d.DOUBLE = 1
     return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: WORLD_V, fragmentShader: WORLD_F, uniforms: this.u, defines: d, side: o.double ? THREE.DoubleSide : THREE.FrontSide })
   }
   shader(vs: string, fs: string, u: Record<string, THREE.IUniform> = {}, o: THREE.ShaderMaterialParameters = {}) {

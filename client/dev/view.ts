@@ -19,3 +19,6 @@ const tr = getTrack(T), w = await loadO5(`/gen/${TRACKS[T].id}.o5`), W = new Wor
   return [e.r.info.render.calls, e.r.info.render.triangles]
 }
 ;(window as any).ready = true
+/** desglose de triángulos visibles por malla en la vista actual */
+;(window as any).stats = (s: number) => { (window as any).view({ s }); const out: Record<string, [number, number]> = {}, fr2 = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(e.cam.projectionMatrix, e.cam.matrixWorldInverse)); const sp = new THREE.Sphere()
+  e.scene.traverse((o: any) => { if (!o.isMesh || !o.visible) return; const bs = o.boundingSphere ?? o.geometry.boundingSphere; if (o.frustumCulled && bs) { sp.copy(bs); if (!o.isInstancedMesh || true) sp.applyMatrix4(o.matrixWorld); if (!fr2.intersectsSphere(sp)) return } const n = (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : o.geometry.instanceCount > 0 && isFinite(o.geometry.instanceCount) ? o.geometry.instanceCount : 1), k = o.name.replace(/[-:_.]?\d.*$/, '') || o.material?.name || (o.isInstancedMesh ? 'inst ' + (o.geometry.index.count / 3) : 'otro'); const r = out[k] ??= [0, 0]; r[0]++; r[1] += Math.round(n) }); return { calls: e.r.info.render.calls, tris: e.r.info.render.triangles, near: e.casters.length, out } }

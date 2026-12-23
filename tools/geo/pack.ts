@@ -47,6 +47,8 @@ export function split(p: Part, cell: number): Part[] {
   for (let i = 0; i < m.idx.length; i += 3) { const a = m.idx[i], b = m.idx[i + 1], c = m.idx[i + 2], x = (m.pos[a * 3] + m.pos[b * 3] + m.pos[c * 3]) / 3, z = (m.pos[a * 3 + 2] + m.pos[b * 3 + 2] + m.pos[c * 3 + 2]) / 3, k = Math.floor(x / cell) + ',' + Math.floor(z / cell); let l = g.get(k); if (!l) g.set(k, l = []); l.push(a, b, c) }
   return [...g].map(([k, l]) => ({ ...p, name: p.name + ':' + k, mesh: compact({ ...m, idx: new Uint32Array(l) }) }))
 }
+/** Como split, pero cada trozo lleva una versión simplificada `~1` que world.ts usa de lejos. `err` en metros. */
+export function splitLod(p: Part, cell: number, ratio = 0.3, err = 0.22): Part[] { return split(p, cell).flatMap(q => { let r = 0; for (let k = 0; k < 3; k++) { let a = 1e9, b = -1e9; for (let i = k; i < q.mesh.pos.length; i += 3) { a = Math.min(a, q.mesh.pos[i]); b = Math.max(b, q.mesh.pos[i]) } r = Math.max(r, b - a) } const m = simplify(q.mesh, ratio, err / Math.max(r, 1), { colW: 0.12, nW: 0.08 }); return m.idx.length < q.mesh.idx.length * 0.8 ? [q, { ...q, name: q.name + '~1', mesh: m, far: false }] : [q] }) }
 /** Formato .o5: 'O5W1' + u32 len JSON + JSON + bloques meshopt */
 export async function writeWorld(file: string, parts: Part[], meta: any) {
   const blobs: Uint8Array[] = []; let off = 0; const add = (b: Uint8Array) => { const pad = (4 - b.length % 4) % 4; blobs.push(b); if (pad) blobs.push(new Uint8Array(pad)); const o = off; off += b.length + pad; return [o, b.length] }

@@ -16,6 +16,8 @@ export interface Theme { mood: Mood; sky: SkyDef; road: string[]; wet: number; w
   extra?(e: Engine, v: WorldView, w: World): void
 }
 
+interface Lod { ma: THREE.InstancedBufferAttribute; ta: THREE.InstancedBufferAttribute; ms: THREE.InstancedMesh[] }
+interface Field { n: number; M: Float32Array; T: Float32Array; r: number; lods: Lod[]; sh: Lod | null; L: number[] }
 export class WorldView {
   group = new THREE.Group(); sky: Sky
   private insts: { m: THREE.InstancedMesh; near: number; far: number; c: THREE.Vector3; r: number; cast: boolean }[] = []
@@ -44,8 +46,9 @@ export class WorldView {
       this.disp.push(p.geo)
       if (p.name.startsWith('proto:')) { const [, n, sub] = p.name.split(':'); let l = protos.get(n); if (!l) protos.set(n, l = []); l.push({ part: sub ?? '', geo: p.geo, mat: p.mat }); continue }
       const m = new THREE.Mesh(p.geo, mats[p.mat]); m.position.set(p.c[0], p.c[1], p.c[2]); m.scale.setScalar(1 / p.q); m.updateMatrix(); m.matrixAutoUpdate = false; m.name = p.name
+      const far1 = p.name.endsWith('~1'); if (far1) { const b = this.group.children.find(o => o.name === p.name.slice(0, -2)) as THREE.Mesh | undefined; if (b) this.pairs.push([b, m]) }
       if (p.mat === 'fall' || p.mat === 'fence') m.renderOrder = 5; if (p.mat === 'decal' || p.mat === 'pad') m.renderOrder = 1
-      this.group.add(m); m.updateMatrixWorld(); if (['terrain', 'world', 'road'].includes(p.mat)) { e.addCaster(m, 's', p.mat === 'world' || p.mat === 'terrain', true); box.expandByObject(m) }
+      this.group.add(m); m.updateMatrixWorld(); if (!far1 && ['terrain', 'world', 'road'].includes(p.mat)) { e.addCaster(m, 's', p.mat === 'world' || p.mat === 'terrain', true); box.expandByObject(m) }
     }
     if (!box.isEmpty()) { box.min.y = Math.max(box.min.y, -30); e.worldBox.copy(box) }
     this.instances(w.meta.inst ?? {}, protos, mats)
@@ -54,29 +57,56 @@ export class WorldView {
     if (w.meta.hoops?.length) this.hoops(w.meta.hoops)
     th.extra?.(e, this, w); e.scene.add(this.group)
   }
+  /** malla completa / simplificada */
+  private pairs: [THREE.Mesh, THREE.Mesh][] = []; private sp = new THREE.Sphere()
+  private fields: Field[] = []; private tick = 0; private lastC = new THREE.Vector3(1e9, 0, 0); private fr = new THREE.Frustum(); private pv = new THREE.Matrix4()
   private instances(inst: Record<string, number[]>, protos: Map<string, { part: string; geo: THREE.BufferGeometry; mat: string }[]>, mats: Record<string, THREE.Material>) {
-    const C = 84, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), dens = this.e.q.foliage
+    const C = 84, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), dens = this.e.q.foliage, tier = this.e.q.tier
+    const put = (a: number[], i: number, M: Float32Array, T: Float32Array, j: number) => { p.set(a[i], a[i + 1], a[i + 2]); q.setFromAxisAngle(up, a[i + 3]); s.setScalar(a[i + 4]); m4.compose(p, q, s).toArray(M, j * 16); const t = a[i + 5], h = (i * 0.37) % 1; T[j * 4] = t * (0.95 + h * 0.12); T[j * 4 + 1] = t; T[j * 4 + 2] = t * (1.04 - h * 0.1); T[j * 4 + 3] = 1 }
+    const wrap = (geo: THREE.BufferGeometry, mat: THREE.Material, M: THREE.InstancedBufferAttribute, T: THREE.InstancedBufferAttribute, n: number) => { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.setAttribute('aTint', T); g.boundingSphere = geo.boundingSphere; const im = new THREE.InstancedMesh(g, mat, 0); im.instanceMatrix = M; im.count = n; im.matrixAutoUpdate = false; im.frustumCulled = false; this.disp.push(g); return im }
     for (const n in inst) {
-      const a = inst[n], pr = protos.get(n); if (!pr) continue; const cells = new Map<string, number[]>(), sm = n === 'tuft' || n === 'flower'
-      for (let i = 0; i < a.length; i += 6) { if (sm && (i / 6 * 0.618034 % 1) > dens) continue; const k = Math.floor(a[i] / C) + ',' + Math.floor(a[i + 2] / C); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(i) }
-      const hasLod = pr.some(x => x.part.endsWith('1'))
-      for (const l of cells.values()) for (const d of pr) {
-        const lod1 = d.part.endsWith('1'), im = new THREE.InstancedMesh(d.geo, mats[d.mat], l.length), tint = new Float32Array(l.length * 4), c = new THREE.Vector3(); let r = 0
-        l.forEach((i, j) => { p.set(a[i], a[i + 1], a[i + 2]); q.setFromAxisAngle(up, a[i + 3]); s.setScalar(a[i + 4]); im.setMatrixAt(j, m4.compose(p, q, s)); const t = a[i + 5], h = (i * 0.37) % 1; tint[j * 4] = t * (0.95 + h * 0.12); tint[j * 4 + 1] = t; tint[j * 4 + 2] = t * (1.04 - h * 0.1); tint[j * 4 + 3] = 1; c.add(p) })
-        c.divideScalar(l.length); for (const i of l) r = Math.max(r, Math.hypot(a[i] - c.x, a[i + 1] - c.y, a[i + 2] - c.z)); r += (d.geo.boundingSphere!.radius + d.geo.boundingSphere!.center.length()) * 1.5
-        // atributo por instancia: hay que clonar la geometría de forma superficial
-        const g = new THREE.BufferGeometry(); for (const k in d.geo.attributes) g.setAttribute(k, d.geo.attributes[k]); g.setIndex(d.geo.index); g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4)); g.boundingSphere = new THREE.Sphere(c.clone(), r); im.geometry = g
-        im.boundingSphere = new THREE.Sphere(c.clone(), r); im.frustumCulled = true; im.matrixAutoUpdate = false; this.group.add(im); im.updateMatrixWorld(); this.disp.push(g)
-        const L = [70, 95, 130, 170][this.e.q.tier]; const cast = !sm && !lod1; this.insts.push({ m: im, near: hasLod && lod1 ? L : 0, far: sm ? (this.e.q.tier >= 2 ? 95 : 60) : hasLod && !lod1 ? L : 1e9, c: c.clone(), r, cast })
-        if (!sm) { this.e.addCaster(im, 'i', cast, lod1 || !hasLod) }
+      const a = inst[n], pr = protos.get(n); if (!pr) continue
+      if (n === 'tuft' || n === 'flower' || pr.every(x => x.mat === 'grass')) { // hierba: por celdas, el shader la recorta por distancia
+        const cells = new Map<string, number[]>(); for (let i = 0; i < a.length; i += 6) { if ((i / 6 * 0.618034 % 1) > dens) continue; const k = Math.floor(a[i] / C) + ',' + Math.floor(a[i + 2] / C); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(i) }
+        for (const l of cells.values()) { const M = new Float32Array(l.length * 16), T = new Float32Array(l.length * 4), c = new THREE.Vector3(); let r = 0; l.forEach((i, j) => { put(a, i, M, T, j); c.add(p) }); c.divideScalar(l.length); for (const i of l) r = Math.max(r, Math.hypot(a[i] - c.x, a[i + 1] - c.y, a[i + 2] - c.z)); const im1 = new THREE.InstancedBufferAttribute(M, 16), t1 = new THREE.InstancedBufferAttribute(T, 4); for (const d of pr) { const im = wrap(d.geo, mats[d.mat], im1, t1, l.length); im.boundingSphere = new THREE.Sphere(c.clone(), r + 2); im.frustumCulled = true; this.group.add(im); im.updateMatrixWorld(); this.insts.push({ m: im, near: 0, far: tier >= 2 ? 95 : 60, c: c.clone(), r, cast: false }) } }
+        continue
       }
+      const N = a.length / 6, M = new Float32Array(N * 16), T = new Float32Array(N * 4); let pr0 = 0; for (const d of pr) pr0 = Math.max(pr0, d.geo.boundingSphere!.radius + d.geo.boundingSphere!.center.length()); for (let i = 0; i < N; i++) put(a, i * 6, M, T, i)
+      const lv = (x: string) => /[1-9]$/.test(x) ? +x.slice(-1) : 0, max = Math.max(...pr.map(x => lv(x.part))), f: Field = { n: N, M, T, r: pr0, lods: [], sh: null, L: [] }
+      const base = [[20, 60], [30, 85], [42, 120], [62, 170]][tier], k = Math.min(1.6, Math.max(.3, pr0 / 9)); f.L = max >= 1 ? [base[0] * k, max >= 2 ? base[1] * k : 1e9] : [1e9, 1e9]
+      for (let l = 0; l <= max; l++) { const ma = new THREE.InstancedBufferAttribute(new Float32Array(N * 16), 16), ta = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); ma.setUsage(THREE.DynamicDrawUsage); ta.setUsage(THREE.DynamicDrawUsage); const ms = pr.filter(d => lv(d.part) === l).map(d => { const im = wrap(d.geo, mats[d.mat], ma, ta, 0); this.group.add(im); return im }); f.lods.push({ ma, ta, ms }) }
+      // sombras: cerca con el nivel medio, lejos (una vez) con el más barato
+      const sl = Math.min(1, max), sa = new THREE.InstancedBufferAttribute(new Float32Array(N * 16), 16), st = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); sa.setUsage(THREE.DynamicDrawUsage)
+      f.sh = { ma: sa, ta: st, ms: pr.filter(d => lv(d.part) === sl).map(d => { const im = wrap(d.geo, mats[d.mat], sa, st, 0); im.updateMatrixWorld(); this.e.addCaster(im, 'i', true, false); return im }) }
+      const fa = new THREE.InstancedBufferAttribute(M, 16), ft = new THREE.InstancedBufferAttribute(T, 4); for (const d of pr.filter(d => lv(d.part) === max)) { const im = wrap(d.geo, mats[d.mat], fa, ft, N); im.updateMatrixWorld(); this.e.addCaster(im, 'i', false, true) }
+      this.fields.push(f)
     }
   }
+  /** elige nivel de detalle y descarta por cámara instancia a instancia: pocas llamadas y solo lo que se ve */
+  private cull(cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
+    const c = cam.position, jump = c.distanceToSquared(this.lastC) > 100; if (!jump && this.tick++ % 2) return; this.lastC.copy(c); cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const P = this.fr.planes, fade = this.e.q.tier >= 2, sr = this.e.shadowRadius, sd = this.e.sunDir
+    for (const f of this.fields) {
+      const { M, T, lods, L, sh } = f; const cnt = [0, 0, 0]; let sc = 0
+      for (let i = 0; i < f.n; i++) {
+        const o = i * 16, x = M[o + 12], y = M[o + 13], z = M[o + 14], sy = M[o + 5], r = f.r * sy, dx = x - c.x, dy = y - c.y, dz = z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+        // sombra: dentro del cilindro de luz alrededor del foco
+        const fx = x - focus.x, fy = y - focus.y, fz = z - focus.z, al = fx * sd.x + fy * sd.y + fz * sd.z; if (fx * fx + fy * fy + fz * fz - al * al < (sr + r) * (sr + r)) { const A = sh!.ma.array as Float32Array; for (let k = 0; k < 16; k++) A[sc * 16 + k] = M[o + k]; sc++ }
+        const pad = r + 2 + d * .035; let vis = true; for (let k = 0; k < 4; k++) { const q = P[k], n = q.normal; if (n.x * x + n.y * y + n.z * z + q.constant < -pad) { vis = false; break } } if (!vis) continue
+        const l = d < L[0] ? 0 : d < L[1] ? 1 : 2; this.push(lods[l], cnt, l, M, T, i, 1)
+        if (fade && l < lods.length - 1) { const w = L[l] * .18, e = L[l] - d; if (e < w) { const t = e / w; (lods[l].ta.array as Float32Array)[(cnt[l] - 1) * 4 + 3] = t; this.push(lods[l + 1], cnt, l + 1, M, T, i, -t) } }
+      }
+      lods.forEach((q, l) => this.flush(q, cnt[l])); this.flush(sh!, sc)
+    }
+  }
+  private push(q: Lod, cnt: number[], l: number, M: Float32Array, T: Float32Array, i: number, fade: number) { const n = cnt[l]; if (n * 16 >= q.ma.array.length) return; cnt[l]++; const A = q.ma.array as Float32Array, B = q.ta.array as Float32Array; for (let k = 0; k < 16; k++) A[n * 16 + k] = M[i * 16 + k]; B[n * 4] = T[i * 4]; B[n * 4 + 1] = T[i * 4 + 1]; B[n * 4 + 2] = T[i * 4 + 2]; B[n * 4 + 3] = fade }
+  private flush(q: Lod, n: number) { for (const m of q.ms) { m.count = n; m.visible = n > 0 } if (!n) return; q.ma.clearUpdateRanges(); q.ma.addUpdateRange(0, n * 16); q.ma.needsUpdate = true; q.ta.clearUpdateRanges(); q.ta.addUpdateRange(0, n * 4); q.ta.needsUpdate = true }
   private crowd(a: number[]) {
     // espectador de 40 triángulos: torso, cabeza, brazos y gorra
     const pos: number[] = [], nor: number[] = [], bd: number[] = [], idx: number[] = []
     const bx = (x: number, y: number, z: number, w: number, h: number, d: number, k: number, arm: number, tp = 1) => { const V = [[-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1], [-1, 0, -1], [1, 0, -1], [1, 1, -1], [-1, 1, -1]], Fs = [[0, 1, 2, 3, 0, 0, 1], [1, 5, 6, 2, 1, 0, 0], [5, 4, 7, 6, 0, 0, -1], [4, 0, 3, 7, -1, 0, 0], [3, 2, 6, 7, 0, 1, 0]]; for (const f of Fs) { const o = pos.length / 3; for (let i = 0; i < 4; i++) { const v = V[f[i]], t = v[1] ? tp : 1; pos.push(x + v[0] * w / 2 * t, y + v[1] * h, z + v[2] * d / 2 * t); nor.push(f[4], f[5], f[6]); bd.push(arm, k, 0) } idx.push(o, o + 1, o + 2, o, o + 2, o + 3) } }
-    bx(0, 0, 0, .4, .68, .27, 0, 0, .8); bx(0, .72, .01, .25, .27, .25, 1, 0, .88); bx(0, .93, .02, .28, .1, .29, 2, 0, .8); bx(-.2, .6, 0, .1, .42, .1, 1, 1); bx(.2, .6, 0, .1, .42, .1, 1, 1)
+    bx(0, 0, 0, .4, .68, .27, 0, 0, .8); bx(0, .72, .01, .25, .27, .25, 1, 0, .88); bx(0, .93, .02, .28, .1, .29, 2, 0, .8); bx(-.2, .6, 0, .1, .42, .1, 1, 1); bx(.2, .6, 0, .1, .42, .1, 1, 1); const nNear = idx.length
+    // de lejos: tronco y cabeza de dos caras
+    { const v0 = pos.length / 3; bx(0, 0, 0, .46, .7, .27, 0, 0, .8); bx(0, .72, .01, .28, .34, .28, 1, 0, .85); idx.splice(nNear); for (const b of [0, 20]) for (const f of [0, 1, 3]) { const o = v0 + b + f * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3) } }
     // los brazos cuelgan de y=.62 hacia arriba y giran en el shader
     const C = 60, cells = new Map<string, number[]>(), dens = this.e.q.crowd
     for (let i = 0; i < a.length; i += 4) { if ((i / 4 * 0.618034 % 1) > dens) continue; const k = Math.floor(a[i] / C) + ',' + Math.floor(a[i + 2] / C); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(i) }
@@ -84,9 +114,10 @@ export class WorldView {
     for (const l of cells.values()) {
       const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aBody', new THREE.Float32BufferAttribute(bd, 3)); g.setIndex(idx)
       const ip = new Float32Array(l.length * 4), c = new THREE.Vector3(); l.forEach((i, j) => { for (let k = 0; k < 4; k++) ip[j * 4 + k] = a[i + k]; c.add(new THREE.Vector3(a[i], a[i + 1], a[i + 2])) }); c.divideScalar(l.length); let r = 0; for (const i of l) r = Math.max(r, Math.hypot(a[i] - c.x, a[i + 1] - c.y, a[i + 2] - c.z))
-      g.setAttribute('iPos', new THREE.InstancedBufferAttribute(ip, 4)); g.instanceCount = l.length; g.boundingSphere = new THREE.Sphere(c, r + 2); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; this.group.add(m); this.disp.push(g)
+      g.setAttribute('iPos', new THREE.InstancedBufferAttribute(ip, 4)); g.instanceCount = l.length; g.boundingSphere = new THREE.Sphere(c, r + 2); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; this.group.add(m); this.disp.push(g); g.setDrawRange(0, nNear); this.crowds.push({ g, c, r, n: nNear, t: idx.length })
     }
   }
+  private crowds: { g: THREE.BufferGeometry; c: THREE.Vector3; r: number; n: number; t: number }[] = []
   private flags(f: any[][]) {
     const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1, 12, 4) as any); (g.attributes.uv as THREE.BufferAttribute); const n = f.length, ip = new Float32Array(n * 4), ic = new Float32Array(n * 3)
     f.forEach((x, i) => { ip.set([x[0], x[1], x[2], 1], i * 4); const c = x[3] as string; ic.set([parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255], i * 3) })
@@ -97,7 +128,10 @@ export class WorldView {
     const v = new THREE.Vector3(); for (let i = 0; i < h.length; i += 7) { const g = new THREE.TorusGeometry(h[i + 6], 0.3, 10, 72), m = new THREE.Mesh(g, mat); m.position.set(h[i], h[i + 1], h[i + 2]); v.set(h[i] + h[i + 3], h[i + 1] + h[i + 4], h[i + 2] + h[i + 5]); m.lookAt(v); this.group.add(m); this.rings.push(m); this.disp.push(g) }
   }
   update(dt: number, cam: THREE.Vector3) {
-    for (const i of this.insts) { const d = i.c.distanceTo(cam) - 42; const v = d >= i.near - 42 * 0 && d < i.far; i.m.visible = i.near > 0 ? d >= i.near : d < i.far; void v }
+    for (const i of this.insts) i.m.visible = i.c.distanceTo(cam) - i.r < i.far
+    this.cull(this.e.cam, this.e.shadowFocus)
+    const D = [45, 60, 85, 130][this.e.q.tier]; for (const [a, b] of this.pairs) { this.sp.copy(a.geometry.boundingSphere!).applyMatrix4(a.matrixWorld); const far = this.sp.center.distanceTo(cam) - this.sp.radius > D; a.visible = !far; b.visible = far }
+    for (const k of this.crowds) { const far = k.c.distanceTo(cam) - k.r > 30; if (far) k.g.setDrawRange(k.n, k.t - k.n); else k.g.setDrawRange(0, k.n) }
     for (let i = 0; i < this.rings.length; i++) this.rings[i].rotateZ(dt * (i % 2 ? 0.35 : -0.35))
     this.sky.update(dt); for (const f of this.update2) f(this.e.time, dt, cam)
   }
