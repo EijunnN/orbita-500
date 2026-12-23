@@ -29,7 +29,7 @@ export class Engine {
   dMat: Record<'s' | 'i' | 'k' | 'w', THREE.ShaderMaterial>
   casters: THREE.Mesh[] = []; farCasters: THREE.Mesh[] = []
   shadowRadius = 34; shadowFocus = new THREE.Vector3(); sunDir = new THREE.Vector3(0.4, 0.6, 0.3).normalize()
-  private prevVP = new THREE.Matrix4(); private vp = new THREE.Matrix4(); private m4 = new THREE.Matrix4(); private hasPrev = false
+  private prevVP = new THREE.Matrix4(); private vp = new THREE.Matrix4(); private m4 = new THREE.Matrix4(); hasPrev = false
   scale = 1; w = 1; h = 1; pw = 1; ph = 1
   blurAmt = 0.55; radial = 0; blurOn = true
   time = 0

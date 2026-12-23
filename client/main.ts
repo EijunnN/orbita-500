@@ -152,7 +152,7 @@ function frame(dt: number) {
   if (CAP) virtual(dt)
   const inp = ctl.poll(dt), s = ui.current
   if (ses && !paused) ses.tick(dt)
-  if (scene === 'demo' || scene === 'stage') { const want = s === 'driver' || s === 'lobby' && innerWidth > innerHeight ? 'stage' : 'demo'; if (want !== scene) { setScene(want); if (want === 'stage') preview(host.loadout) } if (demo) { if (scene === 'demo') demoSes!.tick(dt); if (scene === 'demo') demo.frame(dt, inp); else { demo.w.update(dt, e.cam.position); stageCam(dt) } e.render(dt) } }
+  if (scene === 'demo' || scene === 'stage') { const want = s === 'driver' || s === 'lobby' && innerWidth > innerHeight ? 'stage' : 'demo'; if (want !== scene) { setScene(want); if (want === 'stage') preview(host.loadout) } if (demo) { if (scene === 'demo') demoSes!.tick(dt); if (scene === 'demo') demo.frame(dt, inp); else { stageCam(dt); demo.w.update(dt, e.cam.position) } e.render(dt) } }
   else if (scene === 'race' && race) { if (!paused) { if (settings.mirror) inp.steer = -inp.steer; race.frame(dt, inp); race.hud.fps = gov.fps; ui.hud(race.hud) } e.render(paused ? 0 : dt) }
 }
 function loop(t: number) { requestAnimationFrame(loop); const ms = t - last; last = t; if (ms <= 0) return; gov.tick(ms); frame(Math.min(ms, 60) / 1000) }

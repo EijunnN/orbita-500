@@ -12,7 +12,7 @@ export const JOBS: Trabajo[] = [
     { id: 'a1', c: 2, desde: "r.phase==='count'&&r.t>-6.3", cam: { k: 'vuelo', s: [1290, 1470], lat: [-20, 5], h: [30, 9], look: 80, lh: 5, fov: [60, 48], ease: 'lin' }, vol: .5, card: { k: 'pista', a: 'Superóvalo Saturno', b: 'Colonia 7, anillo interior', w: 11.4, at: .5 } },
     { id: 'a2', c: 1, cam: { k: 'vuelo', s: [1514, 1533], lat: [6.4, 6.4], h: [1.5, 1.2], look: 12, llat: 1.5, lh: 1, fov: 46, ease: 'lin' }, vol: .8 },
     { id: 'a3', c: 1, desde: 'r.t>-1.62', cam: { k: 'rel', f: [7.5, 5], r: [-1.8, -1.1], u: [.55, .75], lu: .8, fov: [40, 32], mano: .02 } },
-    { id: 'b1', c: 1, cam: { k: 'fija', s: 8, lat: -3, h: [.5, .7], zoom: [30, 74, 520], sig: 10, mano: .03 } },
+    { id: 'b1', c: 1, cam: { k: 'fija', s: 8, lat: -5.6, h: [.5, .7], zoom: [30, 74, 520], sig: 10, mano: .03 } },
     { id: 'b2', c: 1, desde: llega(72), cam: { k: 'rel', ang: [150, 62], d: [6.4, 4.8], u: [1.4, .7], lu: .7, fov: 50 } },
     { id: 'b3', c: 1, desde: llega(168), cam: { k: 'rel', w: 'delante', f: [-7, -3.4], r: [3, 2.6], u: [1.3, 1], lu: .6, lf: 2, fov: [60, 50] } },
     { id: 'b4', c: 2, desde: llega(356), hud: true },

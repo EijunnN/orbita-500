@@ -42,6 +42,7 @@ export const PAGE = String.raw`
       const s2 = tr.wrap(s + v2(c.look ?? 30, u)); tr.at(s2, g); const l2 = v2(c.llat ?? 0, u), h2 = v2(c.lh ?? 3, u); T.b.set(g.px + g.rx * l2 + g.ux * h2, g.py + g.ry * l2 + g.uy * h2, g.pz + g.rz * l2 + g.uz * h2)
     }
     P.x += Math.sin(tt * 5.1) * n + Math.sin(tt * 11.7) * n * .4; P.y += Math.sin(tt * 6.3 + 1) * n + Math.sin(tt * 13.1) * n * .4
+    for (const r of [R.meR, ...R.rem.map(q => q.r)]) { const m = r.root.matrixWorld.elements; r.root.visible = Math.hypot(m[12] - P.x, m[13] + .6 - P.y, m[14] - P.z) > 1.9 } // la cámara nunca dentro de un kart
     if (c.rell) e.cam.up.applyAxisAngle(T.a.copy(T.b).sub(P).normalize(), v2(c.rell, u) * Math.PI / 180)
     if (c.fov) e.cam.fov = v2(c.fov, u); e.cam.lookAt(T.b); e.shadowFocus.copy(T.b); T.first = false; return true
   }

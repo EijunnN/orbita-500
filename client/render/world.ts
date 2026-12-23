@@ -86,7 +86,7 @@ export class WorldView {
   }
   /** elige nivel de detalle y descarta por cámara instancia a instancia: pocas llamadas y solo lo que se ve */
   private cull(cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
-    const c = cam.position, jump = c.distanceToSquared(this.lastC) > 100; if (!jump && this.tick++ % 2) return; this.lastC.copy(c); cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const P = this.fr.planes, fade = this.e.q.tier >= 2, sr = this.e.shadowRadius, sd = this.e.sunDir, tiny = [75, 120, 400, 700][this.e.q.tier]
+    const c = cam.position, jump = c.distanceToSquared(this.lastC) > 100 || !this.e.hasPrev; if (!jump && this.tick++ % 2) return; this.lastC.copy(c); cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const P = this.fr.planes, fade = this.e.q.tier >= 2, sr = this.e.shadowRadius, sd = this.e.sunDir, tiny = [75, 120, 400, 700][this.e.q.tier]
     for (const f of this.fields) {
       const { M, T, lods, L, sh } = f; const cnt = [0, 0, 0]; let sc = 0
       for (let i = 0; i < f.n; i++) {
@@ -149,7 +149,7 @@ export class WorldView {
     this.gn = { A, n, R, g: geos, ip, m, tick: 0, last: new THREE.Vector3(1e9, 0, 0) }
   }
   private repartir(cam: THREE.PerspectiveCamera) {
-    const q = this.gn!, c = cam.position; if (c.distanceToSquared(q.last) < 100 && q.tick++ % 2) return; q.last.copy(c); cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const P = this.fr.planes, { A, R } = q, B = q.ip.map(x => x.array as Float32Array), k = [0, 0, 0], a0 = R[0] * .82 - 3, a1 = R[0] + 3, b0 = R[1] * .85 - 3, b1 = R[1] + 3
+    const q = this.gn!, c = cam.position; if (c.distanceToSquared(q.last) < 100 && this.e.hasPrev && q.tick++ % 2) return; q.last.copy(c); cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const P = this.fr.planes, { A, R } = q, B = q.ip.map(x => x.array as Float32Array), k = [0, 0, 0], a0 = R[0] * .82 - 3, a1 = R[0] + 3, b0 = R[1] * .85 - 3, b1 = R[1] + 3
     const pon = (l: number, i: number) => { const D = B[l], o = k[l]++ * 4; D[o] = A[i]; D[o + 1] = A[i + 1]; D[o + 2] = A[i + 2]; D[o + 3] = A[i + 3] }
     for (let i = 0; i < A.length; i += 4) { const x = A[i], y = A[i + 1] + .6, z = A[i + 2], d = Math.hypot(x - c.x, y - c.y, z - c.z), pad = -1.4 - d * .035; let vis = true; for (let p = 0; p < 4; p++) { const h = P[p], u = h.normal; if (u.x * x + u.y * y + u.z * z + h.constant < pad) { vis = false; break } } if (!vis) continue; if (d < a1) pon(0, i); if (d > a0 && d < b1) pon(1, i); if (d > b0) pon(2, i) }
     for (let l = 0; l < 3; l++) { q.g[l].instanceCount = k[l]; q.m[l].visible = k[l] > 0; if (k[l]) { q.ip[l].clearUpdateRanges(); q.ip[l].addUpdateRange(0, k[l] * 4); q.ip[l].needsUpdate = true } }

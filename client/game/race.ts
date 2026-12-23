@@ -61,7 +61,7 @@ export class Race {
     { const g = new THREE.TorusGeometry(1, .06, 8, 64); g.rotateX(Math.PI / 2); this.pulseMesh = new THREE.Mesh(g, e.shader(`out vec3 n,p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`, `in vec3 n,p;layout(location=0) out vec4 o;uniform float uA;void main(){float w=1./gl_FragCoord.w;float f=abs(dot(normalize(n),normalize(cameraPosition-p)));o=vec4(vec3(2.6,.5,2.9)*uA*smoothstep(3.,20.,w)*(.12+f*f),0.);}`, { uA: { value: 1 } }, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })); this.pulseMesh.visible = false; this.pulseMesh.frustumCulled = false; e.scene.add(this.pulseMesh) }
     onP(.9)
     // calentamiento: compila todos los sombreadores antes de salir
-    this.introCam(0); this.visual(1 / 60, 0); e.cam.updateMatrixWorld(); await Promise.all([e.warm(), this.w.sky.ready]); e.firstDraw(); e.render(1 / 60); onP(1); this.ready = true
+    this.introCam(0); this.visual(1 / 60, 0); this.w.update(1 / 60, e.cam.position); e.cam.updateMatrixWorld(); await Promise.all([e.warm(), this.w.sky.ready]); e.firstDraw(); e.render(1 / 60); onP(1); this.ready = true
   }
   dispose() { this.ev?.stop(); for (const r of this.rem) { r.ev?.stop(); r.r.dispose() } this.meR?.dispose(); this.ghost?.r.dispose(); this.fx?.dispose(); this.w?.dispose(); if (this.pulseMesh) this.o.e.scene.remove(this.pulseMesh); this.o.audio.finalLap(false); this.o.audio.ambience(0, 0) }
 
@@ -132,7 +132,7 @@ export class Race {
     if (this.phase !== 'load') this.t += sdt
     if (this.phase === 'count' && this.t >= 0) { this.phase = 'race'; this.go() }
     this.acc += sdt; let n = 0; while (this.acc >= DT && n++ < 5) { this.acc -= DT; this.step(inp) } if (n >= 5) this.acc = 0
-    this.visual(sdt, this.acc / DT); this.camera(dt, inp); this.audio(dt, inp); this.fillHud(dt)
+    this.visual(sdt, this.acc / DT); this.camera(dt, inp); this.w.update(sdt, this.o.e.cam.position) /* con la cámara ya puesta: tras un corte no falta nada */; this.audio(dt, inp); this.fillHud(dt)
   }
   private go() { const k = this.me; k.locked = false; const r = this.rev; if (r > .6 && r < .84) { addBoost(k, r > .68 && r < .78 ? 1.5 : 1.0, 1.05, BK.START, this.on) } else if (r >= .95) { k.spinT = .001; this.o.audio.play('spinout', { vol: .5 }); k.vmax *= 1 } this.cheer = 1; this.cam.kick = .6 }
   private step(inp: Input) {
@@ -155,7 +155,7 @@ export class Race {
   private visual(dt: number, al: number) {
     const k = this.me, r = this.meR, s = r.st, x = this.p.x + (k.x - this.p.x) * al, y = this.p.y + (k.y - this.p.y) * al, z = this.p.z + (k.z - this.p.z) * al; this.fx.begin()
     orient(r, x, y, z, k.dx, k.dy, k.dz, k.ux, k.uy, k.uz)
-    s.speed = k.speed; s.steer = k.steer; s.drift = k.drift; s.driftYaw = k.driftYaw; s.driftLv = k.driftLv; s.ground = k.ground; s.air = k.air; s.boost = k.boostT > 0 ? Math.min(1, k.boostT * 4) * Math.min(1, k.boostPow) : 0; s.boostKind = k.boostKind; s.trick = k.trick; s.trickT = k.trickT; s.trickId = k.trickId; s.spinT = k.spinT; s.spinKind = k.spinKind; s.shrink += ((k.shrinkT > 0 ? 1 : 0) - s.shrink) * ez(7, dt); s.star = k.cometT > 0; s.inv = k.invT > 0 && k.spinT <= 0; s.idleRev = this.phase === 'count' ? this.rev : 0; s.brake = this.brakeIn > .3; s.lookBack = false; s.ghost = 0
+    s.speed = k.speed; s.steer = k.steer; s.drift = k.drift; s.driftYaw = k.driftYaw; s.driftLv = k.driftLv; s.ground = k.ground; s.air = k.air; s.boost = k.boostT > 0 ? Math.min(1, k.boostT * 4) * Math.min(1, k.boostPow) : 0; s.boostKind = k.boostKind; s.trick = k.trick; s.trickT = k.trickT; s.trickId = k.trickId; s.spinT = k.spinT; s.spinKind = k.spinKind; s.shrink += ((k.shrinkT > 0 ? 1 : 0) - s.shrink) * ez(7, dt); s.star = k.cometT > 0; s.inv = k.invT > 0 && k.spinT <= 0 && !this.camFn; s.idleRev = this.phase === 'count' ? this.rev : 0; s.brake = this.brakeIn > .3; s.lookBack = false; s.ghost = 0
     r.look = NaN; if (this.phase === 'end') r.pose = this.finPlace <= 3 ? 'win' : this.finPlace > 5 ? 'lose' : 'race'
     r.update(dt); r.root.updateMatrixWorld(); this.fx.kart(this.meFx, dt, k.vx, k.vy, k.vz, k.offroad, k.scrape * k.scrapeSide, 1, k.shield > 0, Math.max(0, k.h))
     const C = this.o.e.cam.position
@@ -164,7 +164,7 @@ export class Race {
     if (this.ghost) this.ghostStep(dt)
     this.items(dt); this.fx.end(dt)
     if (this.pulses.length) { const P = this.pulses[0]; P.t += dt; const R = P.t * 95; this.pulseMesh.visible = true; this.pulseMesh.position.set(P.x, P.y + .8, P.z); this.pulseMesh.scale.set(R, 1 + R * .06, R); (this.pulseMesh.material as THREE.ShaderMaterial).uniforms.uA.value = cl(1.2 - P.t); if (P.t > 1.2) { this.pulses.shift(); this.pulseMesh.visible = false } }
-    this.cheer = Math.max(.12, this.cheer - dt * .25); this.w.cheer.value += (this.cheer - this.w.cheer.value) * ez(4, dt); this.w.raceT = this.t; this.w.update(dt, C)
+    this.cheer = Math.max(.12, this.cheer - dt * .25); this.w.cheer.value += (this.cheer - this.w.cheer.value) * ez(4, dt); this.w.raceT = this.t
   }
   private brakeIn = 0
   private remote(q: Rem, dt: number, C: THREE.Vector3) {
@@ -176,7 +176,7 @@ export class Race {
     const r = q.r, s = r.st; orient(r, q.x, q.y, q.z, q.dx, q.dy, q.dz, q.ux, q.uy, q.uz)
     if (gr && !s.ground && q.air > .15) { r.land(cl(q.air * .7, .1, 1)); const d = Math.hypot(q.x - C.x, q.y - C.y, q.z - C.z); if (d < 60) this.fx.land(q.x, q.y, q.z, cl(q.air * .5, .1, .8), !!(fl & FL.OFF)) }
     q.air = gr ? 0 : q.air + dt; const tl = (fl & FL.TR1 ? 1 : 0) + (fl & FL.TR2 ? 2 : 0); q.trickT += dt
-    s.speed = q.speed; s.steer = n.steer; s.drift = fl & FL.DR_R ? 1 : fl & FL.DR_L ? -1 : 0; s.driftYaw += (n.driftYaw - s.driftYaw) * ez(14, dt); s.driftLv = (fl & FL.LV1 ? 1 : 0) + (fl & FL.LV2 ? 2 : 0); s.ground = gr; s.air = q.air; s.boost += ((fl & FL.BOOST ? 1 : 0) - s.boost) * ez(12, dt); s.boostKind = n.boostKind; s.trick = tl; s.trickT = q.trickT; s.trickId = n.trickId; s.spinKind = n.spinKind; s.spinT = Math.max(0, n.spinT - age); s.shrink += ((fl & FL.SHRINK ? 1 : 0) - s.shrink) * ez(7, dt); s.star = !!(fl & FL.COMET); s.inv = !!(fl & FL.INV) && n.spinT <= 0; s.idleRev = this.phase === 'count' ? .25 + .2 * Math.sin(this.t * 5 + q.slot) : 0; if (fl & FL.FIN) r.pose = q.place <= 3 ? 'win' : 'race'
+    s.speed = q.speed; s.steer = n.steer; s.drift = fl & FL.DR_R ? 1 : fl & FL.DR_L ? -1 : 0; s.driftYaw += (n.driftYaw - s.driftYaw) * ez(14, dt); s.driftLv = (fl & FL.LV1 ? 1 : 0) + (fl & FL.LV2 ? 2 : 0); s.ground = gr; s.air = q.air; s.boost += ((fl & FL.BOOST ? 1 : 0) - s.boost) * ez(12, dt); s.boostKind = n.boostKind; s.trick = tl; s.trickT = q.trickT; s.trickId = n.trickId; s.spinKind = n.spinKind; s.spinT = Math.max(0, n.spinT - age); s.shrink += ((fl & FL.SHRINK ? 1 : 0) - s.shrink) * ez(7, dt); s.star = !!(fl & FL.COMET); s.inv = !!(fl & FL.INV) && n.spinT <= 0 && !this.camFn; s.idleRev = this.phase === 'count' ? .25 + .2 * Math.sin(this.t * 5 + q.slot) : 0; if (fl & FL.FIN) r.pose = q.place <= 3 ? 'win' : 'race'
     // mirar al jugador si está cerca
     { const k = this.me, lx = k.x - q.x, ly = k.y - q.y, lz = k.z - q.z, d = Math.hypot(lx, ly, lz); if (d < 9) { const e2 = r.root.matrixWorld.elements, side = lx * e2[0] + ly * e2[1] + lz * e2[2], fw = lx * e2[8] + ly * e2[9] + lz * e2[10]; r.look = -Math.atan2(side, fw + 2) * .6 } else r.look = NaN }
     const d = Math.hypot(q.x - C.x, q.y - C.y, q.z - C.z), T = this.o.e.q.tier, L = T >= 2 ? [15, 55] : T === 1 ? [0, 34] : [0, 16], l = d < L[0] ? 0 : d < L[1] ? 1 : 2; r.setLod(l); r.alpha = this.camFn ? 1 : .1 + .9 * cl((d - 2.3) / 1.9); r.update(dt); r.root.updateMatrixWorld(); const near = d < 45 ? 1 : d < 110 ? .45 : 0
