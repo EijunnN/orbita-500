@@ -1,9 +1,9 @@
 // MENÚ — "Sala de espera, puerta 7": surf-rock de salón espacial. La menor dórico, 124 bpm, semicorcheas con swing.
 // Aquí nace el motivo ÓRBITA (1-5-b7 | 6-5-4 | 5-4-b3-1, ritmo 6+6+4) que reaparece en `results`.
-import { ampSurf, } from '../inst'
+import { ampSurf } from '../inst'
 import { bell, brass, ebass, KIT, organP, rhodes, theremin, twang, vibes } from '../patches'
 import { Song, bass, chords, harmC, line, scale, voicing, chorus } from '../song'
-import { comp, leslie, sat, spring } from '../dsp'
+import { comp, leslie, pump, sat, spring } from '../dsp'
 
 const A = 'Am9 | D9 | Am9 | D9 | Fmaj7 | E7 | Am9 | E7#9', B = 'Fmaj7 | G6 | Em7 | Am9 | Dm9 | G13 | Cmaj9 | E7b9'
 const MEL_A = `A4!:6 E5:6 G5:4 | F#5:6 E5:6 D5:4 | E5:6 D5:2 C5:4 A4:4 | B4:4 C5:2 B4:2 A4:8 |
@@ -49,7 +49,7 @@ export function menu() {
   s.play('bells', line(`A5:16 | -:16 | -:16 | -:16`), 0, bell('glass'))
 
   ampSurf(s.tr('gtr'), 1.5); s.tr('gtr').mix(spring(s.tr('gtr')), 0.42); ampSurf(s.tr('gtr2'), 1.5); s.tr('gtr2').mix(spring(s.tr('gtr2')), 0.42)
-  leslie(s.tr('organ'), 6.2); chorus(s.tr('ep'), { rate: 0.8, mix: 0.45 }); comp(s.tr('bass'), { th: -20, ratio: 4, at: 0.015 }); sat(s.tr('bass'), 1.2)
+  leslie(s.tr('organ'), 6.2); chorus(s.tr('ep'), { rate: 0.8, mix: 0.45 }); comp(s.tr('bass'), { th: -20, ratio: 4, at: 0.015 }); sat(s.tr('bass'), 1.4); pump(s.tr('bass'), s.hits['k']!, 0.3, 0.05)
   s.mix('kit', { lufs: -19, bus: 'drums', rev: 0.1 }); s.mix('perc', { lufs: -27, bus: 'drums', rev: 0.15 })
   s.mix('bass', { lufs: -20, eq: [['hp', 36], ['peak', 750, 1, 3], ['peak', 260, 1, -2]] })
   s.mix('gtr', { lufs: -18.5, pan: 0.08, rev: 0.12, dly: 0.12, eq: [['hp', 140], ['peak', 2600, 0.8, -1.5]] }); s.mix('gtr2', { lufs: -23, pan: -0.5, rev: 0.15 })

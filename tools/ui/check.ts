@@ -31,7 +31,7 @@ async function reach(): Promise<void> {
 }
 async function flow(): Promise<void> {
   const p = await page('?s=title', 1280, 720), cur = () => p.evaluate(() => (window as any).ui.current), path: string[] = [await cur()]
-  for (const k of ['Enter', 'ArrowDown', 'Enter', 'Enter', 'Enter', 'Enter', 'Enter', 'ArrowRight', 'Enter']) { await p.keyboard.press(k); await zz(420); path.push(`${k}→${await cur()}`) }
+  for (const k of ['Enter', 'ArrowDown', 'Enter', 'Enter', 'Enter', 'Enter', 'Enter', 'ArrowRight', 'Enter']) { await p.keyboard.press(k as 'Enter'); await zz(420); path.push(`${k}→${await cur()}`) }
   await p.keyboard.press('Escape'); await zz(200); path.push(await cur()); await p.keyboard.press('Escape'); await zz(200); path.push(await cur())
   console.log('recorrido:', path.join(' '))
   await p.evaluate(() => { const u = (window as any).ui; u.show('mode') }); await zz(90)
@@ -49,12 +49,13 @@ async function touch(): Promise<void> {
   await ev('touchStart', [{ x: 150, y: 250, id: 1 }]); await ev('touchMove', [{ x: 190, y: 250, id: 1 }]); const a = await T()
   await ev('touchStart', [{ x: 190, y: 250, id: 1 }, { x: dx, y: dy, id: 2 }]); const b = await T()
   await p.screenshot({ path: '.cap/ui/shots/m-touch.png' })
-  await ev('touchMove', [{ x: 60, y: 250, id: 1 }, { x: dx, y: dy, id: 2 }]); const d = await T()
+  await ev('touchMove', [{ x: 60, y: 250, id: 1 }, { x: dx, y: dy, id: 2 }]); await zz(60); const d = await T()
   await ev('touchEnd', []); const e = await T()
   await ev('touchStart', [{ x: ix, y: iy, id: 3 }]); await ev('touchEnd', []); const f = await T(); await zz(150)
   await ev('touchStart', [{ x: ix, y: iy, id: 4 }]); await ev('touchMove', [{ x: ix, y: iy + 40, id: 4 }]); const g = await T(); await ev('touchEnd', []); await zz(300)
   console.log('táctil:', JSON.stringify({ gira: a, giraYderrapa: b, cambiaLado: d.steer, suelta: e, objeto: [f.item, f.itemBack], atras: [g.item, g.itemBack], tam: [ds, is, bs, ps].map(Math.round) }))
-  await p.tap('.tb-p'); await zz(300); console.log('pausa táctil:', await p.evaluate(() => (window as any).ui.current)); await close(p)
+  await p.evaluate(() => { for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'click']) addEventListener(t, e => ((window as any).L ??= []).push(t + ':' + (e.target as any).className), true) })
+  await p.tap('.tb-p'); await zz(300); console.log('pausa táctil:', await p.evaluate(() => (window as any).ui.current + ' ' + (window as any).L)); await close(p)
 }
 async function perf(): Promise<void> {
   const p = await page('?s=race&t=1&touch=1&nobg=1', 844, 390, true), c = await p.createCDPSession()
@@ -73,5 +74,7 @@ async function calm(): Promise<void> {
   const b = await open(), p = await b.newPage(); await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await p.setViewport({ width: 1280, height: 720 }); await p.goto(srv.url + '?s=mode'); await zz(500)
   await p.evaluate(() => (window as any).ui.show('driver')); await zz(60); await p.screenshot({ path: '.cap/ui/shots/m-calm-mid.png' }); await zz(500); await p.screenshot({ path: '.cap/ui/shots/m-calm.png' }); await b.close(); console.log('movimiento reducido: ok')
 }
-await Promise.all([reach(), flow(), touch(), calm()]); await perf() // el coste se mide a solas
+const only = process.argv[2], T: Record<string, () => Promise<void>> = { reach, flow, touch, calm }
+if (only !== 'perf') await Promise.all(Object.keys(T).filter(k => !only || k === only).map(k => T[k]()))
+if (!only || only === 'perf') await perf() // el coste se mide a solas
 srv.stop(true)

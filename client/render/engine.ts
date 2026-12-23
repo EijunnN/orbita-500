@@ -87,6 +87,11 @@ export class Engine {
     if (pw === this.pw && ph === this.ph && this.rt) return
     this.pw = pw; this.ph = ph; this.r.setPixelRatio(1); this.r.setSize(pw, ph, false); this.cam.aspect = cssW / cssH; this.targets()
   }
+  /** recorta efectos sin recompilar; devuelve false si ya no queda nada que recortar */
+  degrade(): boolean {
+    const q = this.q; if (q.blur) { q.blur = 0 } else if (q.msaa) { q.msaa = 0 } else if (q.shadow > 768) { q.shadow = 768; q.shFar = Math.min(q.shFar, 1024); this.shadowTargets() } else if (q.maxPx > 5e5) { q.maxPx *= .75; this.pw = 0; this.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2)); return true } else return false
+    this.targets(); return true
+  }
   setScale(s: number) { s = Math.round(s * 20) / 20; if (s !== this.scale) { this.scale = s; this.targets() } }
   private targets() {
     const w = this.w = Math.max(2, Math.round(this.pw * this.scale)), h = this.h = Math.max(2, Math.round(this.ph * this.scale)), hq = this.q.blur > 0
@@ -110,7 +115,7 @@ export class Engine {
     this.r.setRenderTarget(t); this.r.clear(true, true, false)
     // dibujo directo intercambiando material; las mallas siguen en la escena principal
     const vis: THREE.Object3D[] = [], mats: THREE.Material[] = []
-    for (const m of list) { if (!m.visible || m.userData.off) continue; let p: THREE.Object3D | null = m.parent, ok = true; while (p) { if (!p.visible) { ok = false; break } p = p.parent } if (!ok) continue; vis.push(m); mats.push(m.material as THREE.Material); m.material = this.dMat[m.userData.dk as 's'] }
+    for (const m of list) { if (!m.visible || m.userData.off) continue; let p: THREE.Object3D | null = m.parent, ok = true; while (p) { if (!p.visible) { ok = false; break } p = p.parent } if (!ok) continue; vis.push(m); mats.push(m.material as THREE.Material); m.material = m.userData.dm ?? this.dMat[m.userData.dk as 's'] }
     const ch = this.shS.children; ch.length = 0; for (const m of vis) ch.push(m)
     this.shS.matrixWorldAutoUpdate = false; this.r.render(this.shS, c); ch.length = 0
     for (let i = 0; i < vis.length; i++) (vis[i] as THREE.Mesh).material = mats[i]

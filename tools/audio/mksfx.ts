@@ -13,7 +13,7 @@ function sprite(items: [string, St][]) {
 }
 export function buildSfx(only?: string[]) { const it: [string, St][] = []; for (const [k, d] of Object.entries(SFX)) if (!only?.length || only.includes(k)) for (let v = 0; v < (d.n ?? 1); v++) it.push([k, finish(d.mk(v), d.lv)]); return it }
 const VLV = [-13, -12.5, -13.5, -11, -12.5, -12, -13, -14.5]
-export function buildVoices() { const it: [string, St][] = []; VOICES.forEach((c, i) => VKINDS.forEach(k => { for (let v = 0; v < 2; v++) it.push([`${i}:${k}`, finish(c[k](v), VLV[i]!, [['hp', i === 3 || i === 5 ? 60 : 130, 0.7]])]) })); return it }
+export function buildVoices() { const it: [string, St][] = []; VOICES.forEach((c, i) => VKINDS.forEach(k => { for (let v = 0; v < 2; v++) it.push([`${i}:${k}`, finish(c[k](v), VLV[i]!, [['hp', i === 3 || i === 5 ? 60 : 130, 0.7]], -5)]) })); return it }
 export function buildAmb() {
   const a = new St(sec(11), true); crowd(a, 11, 170, { seed: 77, rise: 160, bed: 0.9, minD: 0.7 }); const R = rng(9)
   for (let i = 0; i < 5; i++) { const s = new St(sec(1)); nz(s, { d: 0.35, f: [[0, 1700], [0.1, 2500], [0.35, 2100]], q: 30, g: [[0, 0.01], [0.1, 0.5], [0.35, 0.01]], seed: i }); a.mix(s, 0.35, R() * a.n) }

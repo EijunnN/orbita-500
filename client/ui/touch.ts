@@ -60,7 +60,8 @@ export function createTouch(onPause: () => void): TouchUI {
   it.addEventListener('pointercancel', idone)
 
   $(el, '.tb-p').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation() })
-  $(el, '.tb-p').addEventListener('click', onPause)
+  // Con otro dedo en el volante el navegador no genera «click»: se pausa al levantar el dedo.
+  $(el, '.tb-p').addEventListener('pointerup', e => { e.stopPropagation(); onPause() })
   el.addEventListener('contextmenu', e => e.preventDefault())
 
   return { el, state, release() { id = -1; state.steer = 0; knob.transform = ''; wh.classList.remove('on'); wh.style.transform = ''; holds.forEach(f => f()); idone(); state.item = state.itemBack = false } }

@@ -3,7 +3,7 @@
 import { ampHi, ampSurf } from '../inst'
 import { bell, brass, clav, ebass, gang, heavy, KIT, lead, organP, twang } from '../patches'
 import { Song, bass, chords, comp4, harmC, line, scale, shift, snap, transpose, voicing, type Ev } from '../song'
-import { comp, leslie, sat, spring } from '../dsp'
+import { comp, leslie, pump, sat, spring } from '../dsp'
 
 const A = 'E7#9 | E7#9 | E7#9 | E7#9 | A7 | A7 | C6 | D6', B = 'G | D/F# | Em7 | Cmaj7 | G | D | C6 | D'
 const MEL_A = `E4!:2 G4:2 A4:2 B4:4 A4:2 B4:2 D5:2 | B4:6 A4:2 G4:2 A4:2 G4:2 E4:2 | E4!:2 G4:2 A4:2 B4:4 D5:2 E5:4 | D5:2 E5:2 D5:2 B4v:6 -:4 |
@@ -68,7 +68,7 @@ export function saturno() {
 
   ampSurf(s.tr('gtr'), 2.2); s.tr('gtr').mix(spring(s.tr('gtr')), 0.34)
   ampHi(s.tr('pwrL').l, true, 9, 90); ampHi(s.tr('pwrR').l, true, 9, 95); s.tr('pwrL').r.fill(0); s.tr('pwrR').r.set(s.tr('pwrR').l); s.tr('pwrR').l.fill(0)
-  leslie(s.tr('organ')); comp(s.tr('bass'), { th: -22, ratio: 4, at: 0.01, rel: 0.08 }); sat(s.tr('bass'), 1.6)
+  leslie(s.tr('organ')); comp(s.tr('bass'), { th: -22, ratio: 4, at: 0.01, rel: 0.08 }); sat(s.tr('bass'), 1.6); pump(s.tr('bass'), s.hits['k']!, 0.4, 0.05)
   // wah: banda que sigue la negra
   { const c = s.tr('clav'); for (const ch of [c.l, c.r]) { let lo = 0, bd = 0; for (let i = 0; i < c.n; i++) { const f = 900 + 1500 * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (s.spb * 8))), w = 2 * Math.sin(Math.PI * f / 48000), hi = ch[i]! - lo - 0.35 * bd; bd += w * hi; lo += w * bd; ch[i] = bd * 0.8 + ch[i]! * 0.2 } } }
   s.mix('kit', { lufs: -17.5, bus: 'drums', rev: 0.09 }); s.mix('claps', { lufs: -25, bus: 'drums', rev: 0.35 }); s.mix('perc', { lufs: -30, bus: 'drums', rev: 0.15 }); s.mix('gang', { lufs: -24, rev: 0.4 })

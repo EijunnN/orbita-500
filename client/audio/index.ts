@@ -7,7 +7,8 @@ import { MANIFEST, type Region } from './manifest'
 const BASE = '/audio/', MAX_VOICES = 22
 interface Live { name: string; pri: number; t0: number; end: number; src: AudioBufferSourceNode | null; g: GainNode | null }
 interface Playing { name: string; main: AudioBufferSourceNode; extra: AudioBufferSourceNode | null; out: GainNode; ex: GainNode | null }
-type Track = { main: AudioBuffer; extra: AudioBuffer | null }
+interface Clip { buf: AudioBuffer; sync: number }
+type Track = { main: Clip; extra: Clip | null }
 
 const clamp01 = (v: number) => (v > 0 ? (v < 1 ? v : 1) : 0) // NaN → 0
 const taper = (v: number) => clamp01(v) ** 1.5
@@ -26,7 +27,7 @@ export function createAudio(): GameAudio {
       const c = (ctx = new AC({ latencyHint: 'interactive' })), G = (v: number, to: AudioNode) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g }
       // limitador de seguridad; se compensa la ganancia automática del nodo (≈ 0.6 · reducción a 0 dBFS)
       const lim = c.createDynamicsCompressor(); lim.threshold.value = -7; lim.knee.value = 5; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.14
-      const trim = G(0.72, c.destination); lim.connect(trim)
+      const trim = G(0.95, c.destination); lim.connect(trim)
       master = G(taper(vMaster), lim); musicVol = G(taper(vMusic) * BUS.music, master)
       musicDuck = G(1, musicVol); musicLp = c.createBiquadFilter(); musicLp.type = 'lowpass'; musicLp.frequency.value = 20000; musicLp.Q.value = 0.4; musicLp.connect(musicDuck)
       sfxVol = G(taper(vSfx), master); engineBus = G(BUS.engine, sfxVol); ambBus = G(1, sfxVol)
@@ -34,13 +35,16 @@ export function createAudio(): GameAudio {
     } catch (e) { dead = true; ctx = null; console.warn('[audio] sin WebAudio', e) }
     return ctx
   }
-  function resume() { const c = ctx; if (!c || c.state === 'running' || c.state === 'closed' || document.hidden) return; try { c.resume().catch(() => {}) } catch { /* iOS interrumpido: se reintenta en el próximo gesto */ } }
+  let wokeAt = -1e9
+  function resume() { const c = ctx; if (!c || !unlocked || c.state === 'running' || c.state === 'closed' || document.hidden) return; wokeAt = performance.now(); try { c.resume().catch(() => {}) } catch { /* iOS interrumpido: se reintenta en el próximo gesto */ } }
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => { if (!ctx || !unlocked) return; if (document.hidden) ctx.suspend().catch(() => {}); else resume() })
     addEventListener('pageshow', resume); addEventListener('focus', resume)
     // iOS deja el contexto "interrupted" tras una llamada o Siri: cualquier gesto lo recupera
     for (const t of ['pointerdown', 'touchend', 'keydown']) addEventListener(t, () => { if (unlocked) resume() }, { capture: true, passive: true })
   }
+  /** Congela el valor actual y descarta lo programado (cancelar una rampa a medias daría un salto) */
+  const freeze = (p: AudioParam, t: number) => { const v = p.value; p.cancelScheduledValues(t); p.setValueAtTime(v, t) }
   const glide = (p: AudioParam, v: number, tc = 0.03) => { if (ctx) p.setTargetAtTime(v, ctx.currentTime, tc) }
 
   // ---------------------------------------------------------------- carga
@@ -55,10 +59,10 @@ export function createAudio(): GameAudio {
     } else data = await r.arrayBuffer()
     return new Promise((ok, no) => { const p = c.decodeAudioData(data, ok, e => no(e ?? new Error('decodificación: ' + file))) as Promise<AudioBuffer> | undefined; p?.catch?.(() => {}) })
   }
-  interface Bank { buf: AudioBuffer; sync: number; map: Record<string, Region[]> }
-  let sfx: Bank | null = null, voc: Bank | null = null, crowdBuf: AudioBuffer | null = null
+  interface Bank extends Clip { map: Record<string, Region[]> }
+  let sfx: Bank | null = null, voc: Bank | null = null, crowdBuf: Clip | null = null
   /** Localiza el pico de sincronía del principio: absorbe el retardo del códec de cada navegador */
-  function bank(buf: AudioBuffer, map: Record<string, Region[]>): Bank { const d = buf.getChannelData(0), n = Math.min(d.length, (buf.sampleRate * 0.23) | 0); let m = 0, k = buf.sampleRate * 0.125; for (let i = 0; i < n; i++) { const v = Math.abs(d[i]!); if (v > m) { m = v; k = i } } return { buf, sync: k / buf.sampleRate, map } }
+  function sync(buf: AudioBuffer): Clip { const d = buf.getChannelData(0), n = Math.min(d.length, (buf.sampleRate * 0.23) | 0); let m = 0, k = buf.sampleRate * 0.125; for (let i = 0; i < n; i++) { const v = Math.abs(d[i]!); if (v > m) { m = v; k = i } } return { buf, sync: k / buf.sampleRate } }
 
   let loading: Promise<void> | null = null
   function load(onProgress?: (p: number) => void): Promise<void> {
@@ -67,10 +71,10 @@ export function createAudio(): GameAudio {
     const w = [4, 2, 4, 0.5, 0.5], done = w.map(() => 0), tot = w.reduce((a, b) => a + b, 0), tick = (i: number) => (f: number) => { done[i] = f; onProgress?.(done.reduce((a, v, j) => a + v * w[j]!, 0) / tot) }
     const job = (i: number, p: Promise<unknown>) => p.catch(e => console.warn('[audio]', e)).then(() => tick(i)(1))
     return (loading = Promise.all([
-      job(0, fetchBuf(MANIFEST.sfx.file, tick(0)).then(b => { sfx = bank(b, MANIFEST.sfx.map) })),
-      job(1, fetchBuf(MANIFEST.voices.file, tick(1)).then(b => { voc = bank(b, MANIFEST.voices.map) })),
+      job(0, fetchBuf(MANIFEST.sfx.file, tick(0)).then(b => { sfx = { ...sync(b), map: MANIFEST.sfx.map } })),
+      job(1, fetchBuf(MANIFEST.voices.file, tick(1)).then(b => { voc = { ...sync(b), map: MANIFEST.voices.map } })),
       job(2, track('menu', tick(2))),
-      job(3, fetchBuf(MANIFEST.crowd.file).then(b => { crowdBuf = b; ambApply(true) })),
+      job(3, fetchBuf(MANIFEST.crowd.file).then(b => { crowdBuf = sync(b); ambApply(true) })),
       job(4, startEngines()),
     ]).then(() => {}))
   }
@@ -80,18 +84,17 @@ export function createAudio(): GameAudio {
   function track(name: string, tick?: (f: number) => void): Promise<Track> {
     const old = tracks.get(name); if (old) { tracks.delete(name); tracks.set(name, old); return old }
     const m = MANIFEST.music[name]; if (!m || !ctx) return Promise.reject(new Error('pista desconocida ' + name))
-    const p = Promise.all([fetchBuf(m.file, tick), m.extra ? fetchBuf(m.extra).catch(e => { console.warn('[audio]', e); return null }) : null]).then(([main, extra]) => ({ main, extra }))
+    const p = Promise.all([fetchBuf(m.file, tick), m.extra ? fetchBuf(m.extra).catch(e => { console.warn('[audio]', e); return null }) : null]).then(([m, x]) => ({ main: sync(m), extra: x && sync(x) }))
     tracks.set(name, p); p.catch(() => tracks.delete(name))
     for (const k of tracks.keys()) { if (tracks.size <= 2) break; if (k !== name && k !== cur?.name) tracks.delete(k) }
     return p
   }
   let want: Music = null, cur: Playing | null = null, token = 0, final = false, inten = 0, retry = 0
   const rate = () => (final ? FINAL_RATE : 1), exGain = () => (final ? 1 : 0.4 * inten * inten) * BUS.stem
-  function loopSrc(buf: AudioBuffer, start: number, dur: number, to: AudioNode, at: number, r: number) { const s = ctx!.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = start; s.loopEnd = start + dur; s.playbackRate.value = r; s.connect(to); s.start(at, start); return s }
-  function halt(p: Playing, fade: number) { const c = ctx!, t = c.currentTime, f = Math.max(0.02, fade); p.out.gain.cancelScheduledValues(t); p.out.gain.setTargetAtTime(0, t, f / 4); for (const s of [p.main, p.extra]) try { s?.stop(t + f * 1.6) } catch { /* ya parada */ } p.main.onended = () => { p.out.disconnect(); p.main.buffer = null; if (p.extra) p.extra.buffer = null } }
+  function loopSrc(k: Clip, start: number, dur: number, to: AudioNode, at: number, r: number) { const s = ctx!.createBufferSource(); const a = k.sync + start; s.buffer = k.buf; s.loop = true; s.loopStart = a; s.loopEnd = a + dur; s.playbackRate.value = r; s.connect(to); s.start(at, a); return s }
+  function halt(p: Playing, fade: number) { const c = ctx!, t = c.currentTime, f = Math.max(0.02, fade); freeze(p.out.gain, t); p.out.gain.setTargetAtTime(0, t, f / 4); for (const s of [p.main, p.extra]) try { s?.stop(t + f * 1.6) } catch { /* ya parada */ } p.main.onended = () => { p.out.disconnect(); p.main.buffer = null; if (p.extra) p.extra.buffer = null } }
   function music(m: Music, o?: { fade?: number }) {
-    if (m === want && (cur || m === null || token)) { if (cur || m === null) return }
-    if (!boot()) return
+    if (m === want || !boot()) return
     const fade = o?.fade ?? 0.8, my = ++token; want = m; final = false; retry = 0
     const old = cur; cur = null; if (old) halt(old, fade)
     if (m) start(m, my, old ? fade : Math.min(fade, 0.4))
@@ -103,24 +106,24 @@ export function createAudio(): GameAudio {
       const main = loopSrc(t.main, info.start, info.dur, out, at, rate()); let extra: AudioBufferSourceNode | null = null, ex: GainNode | null = null
       if (t.extra) { ex = c.createGain(); ex.gain.value = exGain(); ex.connect(out); extra = loopSrc(t.extra, info.start, info.dur, ex, at, rate()) }
       cur = { name: m, main, extra, out, ex }
-    }).catch(e => { console.warn('[audio] música', e); if (my === token && retry++ < 3) setTimeout(() => { if (my === token) start(m, my, fade) }, 1500 * retry) })
+    }).catch(e => { console.warn('[audio] música', e); if (my === token && retry++ < 3) setTimeout(() => { if (my === token) start(m, my, fade) }, 1500 * retry); else if (my === token) want = null })
   }
   function finalLap(on: boolean) {
     if (on === final) return; final = on; const c = ctx; if (!c || !cur) return
     // misma automatización en ambas fuentes: siguen en fase muestra a muestra
-    const t = c.currentTime + 0.02, r = rate(); for (const s of [cur.main, cur.extra]) if (s) { s.playbackRate.cancelScheduledValues(t); s.playbackRate.setValueAtTime(s.playbackRate.value, t); s.playbackRate.linearRampToValueAtTime(r, t + 0.7) }
+    const t = c.currentTime + 0.02, r = rate(); for (const s of [cur.main, cur.extra]) if (s) { freeze(s.playbackRate, t); s.playbackRate.linearRampToValueAtTime(r, t + 0.7) }
     if (cur.ex) glide(cur.ex.gain, exGain(), on ? 0.25 : 0.4)
     if (on) track('results').catch(() => {}) // se adelanta la descarga del tema de resultados
   }
   let lastInt = -1
   function intensity(v: number) { inten = clamp01(v); if (Math.abs(inten - lastInt) < 0.03 && !(inten === 0 && lastInt > 0)) return; lastInt = inten; if (cur?.ex && !final) glide(cur.ex.gain, exGain(), 0.35) }
   let duckEnd = 0, duckAmt = 0
-  function duck(a: number, hold: number) { const c = ctx; if (!c || a <= 0) return; const t = c.currentTime; if (t < duckEnd && a < duckAmt) return; duckAmt = a; duckEnd = t + hold; const g = musicDuck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - a, t, 0.025); g.setTargetAtTime(1, t + hold, 0.22) }
+  function duck(a: number, hold: number) { const c = ctx; if (!c || a <= 0) return; const t = c.currentTime; if (t < duckEnd && a < duckAmt) return; duckAmt = a; duckEnd = t + hold; const g = musicDuck.gain; freeze(g, t); g.setTargetAtTime(1 - a, t, 0.025); g.setTargetAtTime(1, t + hold, 0.22) }
 
   // ---------------------------------------------------------------- efectos y voces
   const live: Live[] = Array.from({ length: MAX_VOICES }, () => ({ name: '', pri: 0, t0: 0, end: 0, src: null, g: null })), lastAt: Record<string, number> = {}, lastVar: Record<string, number> = {}
   function fire(b: Bank | null, key: string, pri: number, max: number, gap: number, pitch: number, vol: number, pan: number, dist: number, sends: number) {
-    const c = ctx; if (!b || !c || c.state !== 'running') return 0
+    const c = ctx; if (!b || !c || (c.state !== 'running' && performance.now() - wokeAt > 400)) return 0 // el primer gesto suena aunque el contexto aún esté despertando
     const rs = b.map[key], t = c.currentTime; if (!rs) return 0
     if (t - (lastAt[key] ?? -9) < gap) return 0
     const g = vol * falloff(dist) * sends; if (!(g > 0.008)) return 0
@@ -191,7 +194,7 @@ export function createAudio(): GameAudio {
     if (aWind > 0.004 && !gWind) {
       const n = (c.sampleRate * 3) | 0, b = c.createBuffer(2, n, c.sampleRate), X = (c.sampleRate * 0.2) | 0
       for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch), t = new Float32Array(n + X); let l = 0; for (let i = 0; i < n + X; i++) { l += 0.12 * (Math.random() * 2 - 1 - l); t[i] = l * 2.2 } for (let i = 0; i < n; i++) { const w = i < X ? i / X : 1; d[i] = t[i]! * Math.sqrt(w) + (i < X ? t[i + n]! * Math.sqrt(1 - w) : 0) } }
-      gWind = c.createGain(); gWind.gain.value = 0; fWind = c.createBiquadFilter(); fWind.type = 'bandpass'; fWind.Q.value = 0.7; fWind.frequency.value = 400; fWind.connect(gWind); gWind.connect(ambBus); loopSrc(b, 0, 3, fWind, c.currentTime, 1); sWind = -1
+      gWind = c.createGain(); gWind.gain.value = 0; fWind = c.createBiquadFilter(); fWind.type = 'bandpass'; fWind.Q.value = 0.7; fWind.frequency.value = 400; fWind.connect(gWind); gWind.connect(ambBus); loopSrc({ buf: b, sync: 0 }, 0, 3, fWind, c.currentTime, 1); sWind = -1
     }
     // solo se programa cuando el cambio se oye (se llama en cada fotograma)
     if (gCrowd && (force || Math.abs(aCrowd - sCrowd) > 0.02 || (aCrowd === 0 && sCrowd > 0))) { sCrowd = aCrowd; glide(gCrowd.gain, aCrowd ** 1.4 * BUS.crowd, 0.12) }

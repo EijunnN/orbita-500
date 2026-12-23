@@ -54,14 +54,14 @@ export const lead = (o: { t?: 'saw' | 'pulse'; cut?: number; env?: number; glide
 export const pad = (o: { cut?: number; a?: number; rel?: number; n?: number; env?: number; lfo?: number; lfoHz?: number; oct?: number } = {}): Patch => (e, d, i) => { const { cut = 900, a = 0.35, rel = 0.35, n = 5, env = 0.5, lfo = 0, lfoHz = 0, oct = 0 } = o; return sumSt(e.n.map((x, k) => syn({ f: hz(x + oct), d, vel: 0.5, osc: unison(n, 13, 0.9), a, dcy: 2, sus: 0.85, rel, cut, key: 0.6, env, fa: a, fd: 2, fs: 0.5, q: 0.8, lfo, lfoHz, seed: i * 11 + k }))) }
 /** Bajos de sintetizador */
 export const synBass = (o: { cut?: number; env?: number; q?: number; fd?: number; sub?: number; drive?: number; t?: 'saw' | 'pulse'; det?: number; dcy?: number; sus?: number; glide?: number } = {}): Patch => (e, d, i) => {
-  const { cut = 160, env = 3.4, q = 1.6, fd = 0.16, sub = 0.8, drive = 1.2, t = 'saw', det = 7, dcy = 0.35, sus = 0.6, glide = 0.09 } = o, f = hz(e.n[0]!)
-  const a = syn({ f, d, vel: e.v, osc: [{ t, det: -det, g: 0.5, pan: -0.25, pw: 0.42 }, { t, det, g: 0.5, pan: 0.25, pw: 0.55 }, { t: 'pulse', oct: 0, g: 0.3 }], a: 0.003, dcy, sus, rel: 0.03, cut, key: 1, env, fd, fs: 0.12, q, poles: 4, from: e.from ? hz(e.from) : 0, glide, drive, seed: i })
+  const { cut = 220, env = 3.4, q = 1.6, fd = 0.2, sub = 0.8, drive = 1.2, t = 'saw', det = 7, dcy = 0.35, sus = 0.6, glide = 0.09 } = o, f = hz(e.n[0]!)
+  const a = syn({ f, d, vel: e.v, osc: [{ t, det: -det, g: 0.5, pan: -0.25, pw: 0.42 }, { t, det, g: 0.5, pan: 0.25, pw: 0.55 }, { t: 'pulse', oct: 0, g: 0.3 }], a: 0.003, dcy, sus, rel: 0.03, cut, key: 1, env, fd, fs: 0.22, q, poles: 4, from: e.from ? hz(e.from) : 0, glide, drive, seed: i })
   const b = syn({ f, d, vel: e.v, osc: [{ t: 'sine', g: sub }, { t: 'tri', g: sub * 0.12, oct: 1 }], a: 0.003, dcy: 0.6, sus: 0.8, rel: 0.03, cut: 4000, from: e.from ? hz(e.from) : 0, glide }); return a.mix(b)
 }
 /** Reese: sierras muy desafinadas con filtro que respira + sub limpio */
 export const reese = (o: { cut?: number; lfoHz?: number; lfo?: number; sub?: number; drive?: number } = {}): Patch => (e, d, i) => {
   const { cut = 420, lfoHz = 1.4, lfo = 0.9, sub = 0.95, drive = 1.6 } = o, f = hz(e.n[0]!), fr = e.from ? hz(e.from) : 0
-  const a = syn({ f, d, vel: e.v, osc: [{ t: 'saw', det: -22, g: 0.5, pan: -0.5 }, { t: 'saw', det: 19, g: 0.5, pan: 0.5 }, { t: 'saw', oct: 1, det: 6, g: 0.22 }], a: 0.004, dcy: 0.8, sus: 0.85, rel: 0.03, cut, key: 1, env: 1, fd: 0.25, fs: 0.3, q: 1.5, poles: 4, lfo, lfoHz, from: fr, glide: 0.12, drive, seed: i + 5 })
+  const a = syn({ f, d, vel: e.v, osc: [{ t: 'saw', det: -22, g: 0.5, pan: -0.5 }, { t: 'saw', det: 19, g: 0.5, pan: 0.5 }, { t: 'saw', oct: 1, det: 6, g: 0.22 }], a: 0.004, dcy: 0.8, sus: 0.85, rel: 0.03, cut: cut * 1.7, key: 1.6, env: 1.2, fd: 0.3, fs: 0.4, q: 1.5, poles: 4, lfo, lfoHz, from: fr, glide: 0.12, drive, seed: i + 5 })
   const h = [new Svf(110), new Svf(110)]; for (let k = 0; k < a.n; k++) { h[0]!.run(a.l[k]!); h[1]!.run(a.r[k]!); a.l[k] = h[0]!.high; a.r[k] = h[1]!.high }
   return a.mix(syn({ f, d, vel: e.v, osc: [{ t: 'sine', g: sub }], a: 0.004, dcy: 1, sus: 0.9, rel: 0.03, cut: 6000, from: fr, glide: 0.12 }))
 }

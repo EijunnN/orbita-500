@@ -85,7 +85,7 @@ export function lobbyView(c: Ctx): View & { set(l: LobbyState): void } {
     <div class="lob-n" hidden><b></b></div></section>`)
   const back = () => { c.host.sfx('back'); c.host.leaveRoom(); if (c.current() === 'lobby') c.go('online', -1) }
   const hd = header('Sala', back); el.prepend(hd)
-  const foot = $(el, '.lob-f'), rdy = goBtn('Listo', 'rdy'), start = goBtn('Arrancar', 'st'), drv = h<HTMLButtonElement>('<button type="button" class="sb tape">Cambiar piloto</button>')
+  const foot = $(el, '.lob-f'), rdy = goBtn('Listo', 'rdy'), start = goBtn('Arrancar', 'arr'), drv = h<HTMLButtonElement>('<button type="button" class="sb tape">Cambiar piloto</button>')
   foot.append(drv, rdy, start)
   const [cp, sh] = $$(el, '.lob-s .sb'), [pl, pr] = $$(el, '.ar'), grid = $(el, '.grid'), big = $(el, '.lob-n')
   const url = () => `${location.origin}${location.pathname}?sala=${c.lobby?.code ?? ''}`

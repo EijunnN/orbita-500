@@ -6,6 +6,8 @@ export const DT = 1 / 60
 export const GRAV = 24
 export const BASE_SPEED = 41
 export const HOP = 3.7
+/** duración de un giro acrobático (s). trickId = tipo | nº de giro << 3. Tipos: 0 tonel dcha, 1 tonel izda, 2 mortal adelante, 3 mortal atrás, 4 trompo plano */
+export const TRICK_D = 0.62
 export const DRIFT_T = [0.85, 1.75, 2.9]            // s de carga por nivel
 const DRIFT_BOOST = [0.65, 1.15, 1.9]
 export const RAD = 1.05
@@ -172,9 +174,9 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
       const vn = vn0
       if (k.air > 0.12) {
         on(EV.LAND, k, clamp(-vn / 14, 0, 1.4))
-        if (k.trick > 0) { const lv = k.trick; addBoost(k, [0, 0.7, 1.05, 1.45][lv], [0, 0.8, 0.95, 1.1][lv], BK.TRICK, on); on(EV.TRICK_LAND, k, lv) }
+        if (k.trick > 0) { const lv = k.trickT < TRICK_D * 0.8 && k.trick > 1 ? k.trick - 1 : k.trick; addBoost(k, [0, 0.7, 1.05, 1.45][lv], [0, 0.8, 0.95, 1.1][lv], BK.TRICK, on); on(EV.TRICK_LAND, k, lv) }
       }
-      k.trick = 0; k.trickT = 0; k.airPeak = 0
+      k.trick = 0; k.trickId = 0; k.trickT = 0; k.airPeak = 0
       if (inp.drift && Math.abs(k.steer) > 0.2 && k.speed > 14 && !spin && !k.locked) startDrift(k, Math.sign(k.steer), on)
     }
     k.ground = true; k.air = 0
@@ -253,11 +255,12 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
       const fw = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz
       if (!solid && fw < k.vmax * 0.96 && fw > 8) { const p = 9 * dt; k.vx += f.fx * p; k.vy += f.fy * p; k.vz += f.fz * p }
     }
-    // truco
-    if (press && k.trick === 0 && !spin && k.air > 0.05 && k.fallT <= 0) {
-      const big = !solid || h > 1.6 || vn0 > 7
-      k.trick = !solid ? 3 : big ? 2 : (k.air > 0.12 && rh === 0 && k.h > 0.9 ? 1 : 0)
-      if (k.trick) { k.trickT = 0; k.trickId = (k.trickId + 1 + (Math.abs(k.steer) > 0.4 ? 1 : 0)) % 5; on(EV.TRICK, k, k.trick) }
+    // acrobacias a lo NASCAR Rumble: cada pulsación añade un giro completo en la dirección elegida; se encadenan mientras haya aire
+    if (press && !spin && k.air > 0.05 && k.fallT <= 0 && (k.trick === 0 || k.trickT > TRICK_D * 0.62)) {
+      if (!solid || h > 1.1 || vn0 > 5.5 || k.trick > 0) {
+        const n = (k.trickId >> 3) + (k.trick ? 1 : 1 - (k.trickId >> 3)), id = k.steer > 0.35 ? 0 : k.steer < -0.35 ? 1 : inp.brake > 0.3 ? 3 : n % 2 ? 2 : 4
+        k.trick = Math.min(3, n); k.trickId = id | Math.min(15, n) << 3; k.trickT = 0; on(EV.TRICK, k, n)
+      }
     }
     if (k.trick) k.trickT += dt
     if (k.drift && k.air > 0.35) endDrift(k, on, false)

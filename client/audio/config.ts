@@ -1,7 +1,7 @@
 // Mezcla compartida por el juego (index.ts) y el mezclador offline del tráiler (tools/audio/mix.ts).
 import type { Sfx } from './contract'
 /** Ganancias de bus con los volúmenes del usuario al máximo */
-export const BUS = { music: 0.8, stem: 0.75, sfx: 1, voice: 0.85, engine: 0.4, crowd: 1.1, wind: 0.5 }
+export const BUS = { music: 0.8, stem: 0.95, sfx: 1, voice: 1.05, engine: 0.29, crowd: 1.1, wind: 0.5 }
 export interface SfxCfg { p: number; max: number; gap: number; rnd: number; duck?: number }
 const D: SfxCfg = { p: 5, max: 3, gap: 0.03, rnd: 0.04 }
 const C: Partial<Record<Sfx, Partial<SfxCfg>>> = {

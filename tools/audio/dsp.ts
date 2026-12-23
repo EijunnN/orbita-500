@@ -332,8 +332,8 @@ export function ff(args: string[]) {
 }
 /** Decodifica cualquier fichero a estéreo 48 kHz */
 export function readAudio(path: string): St {
-  const o = ff(['-v', 'error', '-i', path, '-f', 'f32le', '-ac', '2', '-ar', String(SR), '-']).stdout
-  const f = new Float32Array(o.buffer.slice(o.byteOffset, o.byteOffset + (o.length & ~7))), s = new St(f.length >> 1)
-  for (let i = 0; i < s.n; i++) { s.l[i] = f[i * 2]!; s.r[i] = f[i * 2 + 1]! }
+  const o = ff(['-v', 'error', '-i', path, '-vn', '-f', 'wav', '-c:a', 'pcm_f32le', '-ar', String(SR), '-']).stdout, ch = o.readUInt16LE(22), at = o.indexOf('data') + 8 // sin '-ac 2': al pasar de mono ffmpeg resta 3 dB
+  const f = new Float32Array(o.buffer.slice(o.byteOffset + at, o.byteOffset + at + ((o.length - at) & ~3))), s = new St(Math.floor(f.length / ch))
+  for (let i = 0; i < s.n; i++) { s.l[i] = f[i * ch]!; s.r[i] = f[i * ch + (ch > 1 ? 1 : 0)]! }
   return s
 }

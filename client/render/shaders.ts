@@ -44,6 +44,7 @@ float shadow(vec3 p,vec3 n){
 vec3 ambient(vec3 n){float u=n.y;return u>0.?mix(uAmbHor,uAmbUp,u):mix(uAmbHor,uAmbDn,-u);}
 vec3 envS(vec3 r,float ro){return textureLod(uEnv,r,sqrt(ro)*6.5).rgb*uEnvInt;}
 vec3 fogIt(vec3 c,vec3 p){
+  c=clamp(c,0.,60.);
   vec3 v=p-uCam;float d=length(v);vec3 r=v/max(d,1e-3);
   float hh=exp(-max(p.y-uFog.y,0.)*uFog.z);
   float f=1.-exp(-d*uFog.x*mix(.35,1.,hh));f=min(f,uFog.w);
@@ -54,11 +55,12 @@ vec3 fogIt(vec3 c,vec3 p){
 vec3 shade(vec3 alb,vec3 N,vec3 V,float ro,float me,float ao,float sh){
   vec3 L=uSunDir,H=normalize(L+V);float nl=max(dot(N,L),0.),nv=max(dot(N,V),1e-3),nh=max(dot(N,H),0.),lh=max(dot(L,H),0.);
   vec3 F0=mix(vec3(.04),alb,me),dif=alb*(1.-me);
-  float a=max(ro*ro,.02),a2=a*a,d=nh*nh*(a2-1.)+1.;
+  vec3 nx=dFdx(N),ny=dFdy(N);float ka=min(.6*(dot(nx,nx)+dot(ny,ny)),.35);float a=max(ro*ro,.02),a2=min(a*a+ka,1.);a=sqrt(a2);ro=sqrt(a);float d=nh*nh*(a2-1.)+1.;
   float D=a2/(3.14159*d*d),k=a*.5,G=1./(4.*mix(nl,1.,k)*mix(nv,1.,k)+1e-4);
   vec3 F=F0+(1.-F0)*pow(1.-lh,5.);
-  vec3 c=(dif+min(D*G,24.)*F)*uSunCol*nl*sh;
+  vec3 c=(dif+min(D*G,7.)*F)*uSunCol*nl*sh;
   // rebote cálido en sombra + ambiente con AO coloreado
+  ao=clamp(ao,.02,1.);alb=max(alb,0.);
   vec3 aoc=pow(vec3(ao),mix(vec3(1.),1.35-alb*.7,.6));
   c+=dif*ambient(N)*aoc;
   vec3 Fr=F0+(max(vec3(1.-ro),F0)-F0)*pow(1.-nv,5.);
@@ -77,7 +79,7 @@ export const s2l = /* glsl */`vec3 s2l(vec3 c){return c*(c*(c*.305306011+.682171
 // ---------- mundo estático ----------
 export const WORLD_V = /* glsl */`
 in vec4 aCol;in vec4 aMat;
-out vec3 vP,vN;out vec4 vC;flat out vec4 vM;
+out vec3 vP;centroid out vec3 vN;centroid out vec4 vC;flat out vec4 vM;
 #ifdef INST
 in vec4 aTint;
 #endif
@@ -100,7 +102,7 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*w;
 }`
 export const WORLD_F = /* glsl */`
-in vec3 vP,vN;in vec4 vC;flat in vec4 vM;
+in vec3 vP;centroid in vec3 vN;centroid in vec4 vC;flat in vec4 vM;
 layout(location=0) out vec4 o;
 uniform sampler2DArray uDet;uniform float uDetS[16];uniform float uDetN[16];
 ${LIGHT_PARS}
@@ -134,7 +136,7 @@ void main(){
   vec3 c=shade(alb,N,V,ro,me,vC.a,sh);c+=alb*vec3(1.15,1.05,.55)*uSunCol*(bk*.55+max(.35-abs(nl),0.)*.5)*mix(.25,1.,sh)*vC.a;
   #else
   vec3 c=shade(alb,N,V,ro,me,vC.a,sh);
-  c+=vC.rgb*em*em*14.;
+  c+=vC.rgb*em*em*7.;
   #endif
   o=vec4(fogIt(c,vP),1.);
 }`

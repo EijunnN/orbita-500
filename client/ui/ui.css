@@ -391,7 +391,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .tw{position:absolute;left:var(--sl);top:var(--st);width:3.5rem;contain:layout style}
 .tw-h{position:relative;height:.98rem;background:var(--ink);padding:.07rem .16rem 0}
 .tw-h::after{content:"";position:absolute;left:0;right:0;bottom:-.1rem;height:.13rem;background:var(--tri)}
-.tw-l{display:block;font-size:.32rem;line-height:.38rem;color:var(--mango)}.tw-l b{font:900 .36rem/.38rem "Anybody"}.tw-l i{font-size:.32rem}
+.tw-l b{margin-left:.05rem}.tw-l{display:block;font-size:.32rem;line-height:.38rem;color:var(--mango)}.tw-l b{font:900 .36rem/.38rem "Anybody"}.tw-l i{font-size:.32rem}
 .tw-c{display:flex;font:900 .48rem/.46rem "Anybody";font-stretch:105%}
 .tw-c b{display:block;contain:strict;height:.48rem;text-align:center}.tw-c .c1{width:.4rem}.tw-c .c2{width:.8rem}.tw-c u{width:.17rem;text-align:center}
 .tw-b{position:relative;margin-top:.13rem;height:calc(var(--n,8)*.46rem);overflow:hidden}

@@ -17,6 +17,7 @@ void main(){
   vec2 uv=vec2(lat,s);
   float dist=length(uCam-vP),lodf=smoothstep(160.,40.,dist);
   vec4 d1=texture(uDet,vec3(uv*.21,sf<.5?${DET.ASPHALT}.:sf<1.5?${DET.PANEL}.:sf<2.5?${DET.SNOW}.:${DET.PAINT}.)),d2=texture(uDet,vec3(uv*.035,${DET.CONCRETE}.));
+  if(sf<.5||sf>3.5){vec4 dn=texture(uDet,vec3(uv.yx*.63+.37,${DET.ASPHALT}.));d1=mix(vec4(d1.xy*.35+.325,d1.zw),dn,.72);}
   float big=vn(uv*vec2(.22,.045))*.6+vn(uv*vec2(.6,.13)+9.)*.4;
   float ro=.62,me=0.;vec3 c=uRC[0]*(.78+.44*big);c*=mix(1.,d1.z*2.1,.8);c*=.8+.4*d2.z;
   vec3 T=normalize(dFdx(vP)*dFdy(lat)-dFdy(vP)*dFdx(lat));

@@ -199,10 +199,10 @@ export function hat(len = 0.045, o: { base?: number; hp?: number; seed?: number;
   return declick(x, 3, 400)
 }
 export function cymbal(o: { len?: number; lo?: number; seed?: number; ping?: number; n?: number; wash?: number } = {}) {
-  const { len = 1.4, lo = 2600, seed = 1, ping = 0, n: N = 46, wash = 0.5 } = o, n = sec(len * 2.6), x = new Float32Array(n), R = rng(seed)
+  const { len = 1.4, lo = 2600, seed = 1, ping = 0, n: N = 110, wash = 0.6 } = o, n = sec(len * 2.6), x = new Float32Array(n), R = rng(seed)
   for (let j = 0; j < N; j++) {
-    const f = lo * 0.32 * (1 + R() * 0.2) * (1 + j * 0.27 + R() * 0.24); if (f > 17500) continue
-    const w = TAU * f / SR, c = 2 * Math.cos(w), T = len * (0.35 + 0.9 * R()) * (f > 9000 ? 0.6 : 1), k = Math.exp(-1 / (T * SR)); const p0 = R() * 6; let y1 = Math.sin(p0 - w), y2 = Math.sin(p0 - 2 * w), e = (0.3 + R()) * 0.075 * (f < lo ? 0.35 : 1)
+    const f = lo * 0.45 * (1 + R() * 0.2) * (1 + j * 0.105 + R() * 0.3); if (f > 17500) continue
+    const w = TAU * f / SR, c = 2 * Math.cos(w), T = len * (0.35 + 0.9 * R()) * (f > 9000 ? 0.6 : 1), k = Math.exp(-1 / (T * SR)); const p0 = R() * 6; let y1 = Math.sin(p0 - w), y2 = Math.sin(p0 - 2 * w), e = (0.25 + R()) * 0.05 * (f < lo ? 0.22 : 1)
     for (let i = 0; i < n; i++) { const y = c * y1 - y2; y2 = y1; y1 = y; x[i]! += y * e; e *= k }
   }
   const h = new Svf(lo, 0.7), h2 = new Svf(lo * 1.6, 0.7)

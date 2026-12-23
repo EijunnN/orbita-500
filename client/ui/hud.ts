@@ -76,7 +76,7 @@ export function createHud(host: GameHost): Hud {
         r.pos = i
       }
       if (r.label !== d.name) { r.label = d.name; r.name.nodeValue = d.name; r.num.textContent = d.num }
-      if (r.color !== d.color) { r.color = d.color; r.num.style.background = d.color; r.num.style.color = lum(d.color) > 0.4 ? '#1B1A2E' : '#F7E8CC' }
+      if (r.color !== d.color) { r.color = d.color; r.num.style.background = d.color; r.num.style.color = lum(d.color) > 0.5 ? '#1B1A2E' : '#F7E8CC' }
       if (r.me !== d.isMe) { r.me = d.isMe; r.el.classList.toggle('me', d.isMe) }
     }
     // Una fila de diferencias por fotograma: nadie lee 60 decimales por segundo.

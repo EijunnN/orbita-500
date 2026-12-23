@@ -62,16 +62,16 @@ export function createEngineMixer(sr: number, slots: number): EngineMixer {
       // "cansancio": a régimen constante el motor propio se retira unos dB y vuelve al cambiar algo
       const mv = Math.min(1, Math.abs(r - r0) / dt * 3 + b * 0.9 + d * 0.5 + a * 0.5); act[e]! += (mv - act[e]!) * (mv > act[e]! ? sf : dt / 2.2)
       const near = me ? 1 : 1 / (1 + Math.pow(Math.max(0, dist) / 9, 1.5)), cut = me ? 1 : 1 / (1 + Math.max(0, dist) / 55)
-      let G = (on ? 1 : 0) * near * (me ? 0.62 + 0.38 * act[e]! : 0.85) * (0.6 + 0.25 * ld + 0.22 * r); if (!me && dist > 130) G = 0
+      let G = (on ? 1 : 0) * near * (me ? 0.55 + 0.45 * act[e]! : 0.8) * (0.6 + 0.25 * ld + 0.22 * r); if (!me && dist > 130) G = 0
       const pa = (Math.max(-1, Math.min(1, p[o + 10]!)) * (me ? 0.3 : 0.9) + 1) * Math.PI / 4, tl = G * Math.cos(pa), tr = G * Math.sin(pa)
       const dl = (tl - gl[e]!) * (1 - Math.exp(-dt / 0.03)) / n, dr = (tr - gr[e]!) * (1 - Math.exp(-dt / 0.03)) / n
       if (tl + tr + gl[e]! + gr[e]! < 4e-4) { gl[e] = tl; gr[e] = tr; continue }
       // frecuencia de explosión: ralentí ~44 Hz, a fondo ~185 Hz, con deriva lenta para que respire
       wob[e]! += (rnd() - wob[e]! * 0.02) * 0.02
-      const fire = (44 + 141 * Math.pow(r, 0.92)) * CH_P[c]! * K.tone * dp * (1 + wob[e]! * 0.006) * (1 + 0.05 * b), inc = fire / 8 / sr
+      const fire = (44 + 141 * Math.pow(r, 0.92)) * CH_P[c]! * K.tone * dp * (1 + wob[e]! * 0.014) * (1 + 0.05 * b), inc = fire / 8 / sr
       const hard = 0.12 + 0.6 * ld * (1 - 0.35 * a) + 0.2 * b, dg = 1.1 + 1.6 * ld + 1.2 * b
       const cf = CH_F[c]!
-      setF(0, K.f1 * cf, 1.6); setF(1, K.f2 * cf * (0.9 + 0.35 * r), 1.4); setF(2, (420 + 1500 * ld * (0.4 + 0.6 * r) + 1700 * b) * cut, 0.75)
+      setF(0, K.f1 * cf, 1.6); setF(1, K.f2 * cf * (0.9 + 0.35 * r), 1.4); setF(2, (420 + 1500 * ld * (0.4 + 0.6 * r) * (me ? 0.7 + 0.3 * act[e]! : 1) + 1700 * b) * cut, 0.75)
       const bo = b > 0.015, sq = d > 0.03 && near > 0.08
       if (bo) setF(3, (480 + 900 * b) * (0.8 + 0.4 * cut), 0.8)
       if (sq) { jit[e]! += (rnd() - jit[e]! * 0.08) * 0.14; const s0 = (760 + 210 * d + 60 * jit[e]!) * (0.9 + 0.1 * cf) * dp; setF(4, s0, 16); setF(5, s0 * 1.52, 18) }

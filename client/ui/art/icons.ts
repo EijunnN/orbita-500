@@ -83,7 +83,6 @@ const ui: Record<string, string> = {
   copy: '<path d="M8 28H60V96H8Z" fill="currentColor"/><path d="M30 4H92V74H70V18H30Z" fill="currentColor"/>',
   share: '<path d="M50 2L82 36H62V66H38V36H18Z" fill="currentColor"/><path d="M8 50H26V80H74V50H92V98H8Z" fill="currentColor"/>',
   uturn: '<path d="M10 96V42Q10 8 42 8Q74 8 74 42V52H96L62 92L28 52H50V42Q50 32 42 32Q34 32 34 42V96Z" fill="currentColor"/>',
-  brake: '<path d="M18 14H82L74 86H26Z" fill="none" stroke="currentColor" stroke-width="10" stroke-linejoin="round"/><path d="M34 32H67M32 50H68M31 68H69" stroke="currentColor" stroke-width="9"/>',
   drift: '<path d="M4 92C4 48 26 30 56 30V6L98 44L56 82V56C40 56 32 66 30 92Z" fill="currentColor"/><path d="M42 92C43 80 46 74 56 90L58 92Z" fill="none"/>',
   bot: '<path d="M46 4H54V20H84V84H16V20H46ZM30 38V54H44V38ZM56 38V54H70V38ZM32 64V72H68V64Z" fill="currentColor" fill-rule="evenodd"/>',
   crown: '<path d="M6 24L30 46L50 12L70 46L94 24L84 86H16Z" fill="currentColor"/>',
@@ -91,4 +90,3 @@ const ui: Record<string, string> = {
 }
 export const icon = (k: string, cls = 'gl') => svg('0 0 100 100', ui[k] || '', cls)
 
-export const PLACE_WORDS = ['', 'primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sexto', 'séptimo', 'octavo']

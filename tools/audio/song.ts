@@ -131,7 +131,9 @@ export class Song {
     if (o.pan) { const a = (o.pan + 1) * Math.PI / 4; for (let i = 0; i < t.n; i++) { t.l[i]! *= Math.cos(a) * 1.414; t.r[i]! *= Math.sin(a) * 1.414 } }
     const L = lufs(t), g = L < -60 ? 0 : db(o.lufs - L); if (!g) throw new Error('pista vacía: ' + name)
     ;(o.bus === 'drums' ? this.busD : this.busM).mix(t, g); if (o.rev) this.revIn.mix(t, g * o.rev); if (o.dly) this.dlyIn.mix(t, g * o.dly)
-    this.report.push(`${name} ${L.toFixed(1)}→${o.lufs}`); return t
+    // sonoridad por tramos de 4 compases: enseña qué manda en cada sección
+    const seg: string[] = [], q = Math.round(this.n / this.bars * 4); for (let b = 0; b * 4 < this.bars; b++) { const c = new St(Math.min(q, this.n - b * q)); c.l.set(t.l.subarray(b * q, b * q + c.n)); c.r.set(t.r.subarray(b * q, b * q + c.n)); const v = lufs(c) + o.lufs - L; seg.push(v < -45 ? '  ·' : String(Math.round(v)).padStart(3)) }
+    this.report.push(`${name.padEnd(7)} ${String(o.lufs).padStart(5)} | ${seg.join(' ')}`); return t
   }
   master(o: { rev?: Parameters<typeof reverb>[1]; revG?: number; dlySteps?: number; dlyFb?: number; dlyG?: number; eq?: Eq[]; glue?: number; drumSat?: number; target?: number; sat?: number } = {}) {
     const { revG = 1, dlySteps = 3, dlyFb = 0.38, dlyG = 1, glue = 2, drumSat = 1.2, target = -16, sat: st = 0.6 } = o
@@ -139,11 +141,13 @@ export class Song {
     const d = echo(this.dlyIn, dlySteps * this.spb, dlyFb), M = new St(this.n, true).mix(this.busD).mix(this.busM).mix(d, dlyG); this.revIn.mix(d, 0.3)
     M.mix(reverb(this.revIn, o.rev), revG); width(M, 1.08, 140)
     const pre = lufs(M); M.gain(db(-17 - pre)); comp(M, { th: -15, ratio: glue, at: 0.035, rel: 0.18, knee: 10 }); sat(M, st)
-    eq(M, ['hp', 28, 0.7], ...(o.eq ?? []))
-    for (let k = 0; k < 3; k++) { M.gain(db(target - lufs(M))); limit(M, -1.8) }
-    this.report.push(`máster ${lufs(M).toFixed(2)} LUFS, pico ${(20 * Math.log10(truePeak(M))).toFixed(2)} dBTP`); return M
+    eq(M, ['hp', 28, 0.7], ['ls', 105, 0.7, -1.2], ...(o.eq ?? []))
+    for (let k = 0; k < 3; k++) { M.gain(db(target - lufs(M))); limit(M, target < -18 ? -4 : -2.2) }
+    this.report.push(`máster ${lufs(M).toFixed(2)} LUFS, ${stereoInfo(M)}, pico ${(20 * Math.log10(truePeak(M))).toFixed(2)} dBTP`); return M
   }
 }
+/** Correlación L/R y continua */
+function stereoInfo(s: St) { let a = 0, b = 0, c = 0, d = 0; for (let i = 0; i < s.n; i++) { const l = s.l[i]!, r = s.r[i]!; a += l * r; b += l * l; c += r * r; d += l + r } return `correlación ${(a / Math.sqrt(b * c)).toFixed(2)}, DC ${(d / s.n / 2).toExponential(1)}` }
 export const vary = (n: number, f: (seed: number) => Float32Array) => Array.from({ length: n }, (_, i) => f(i * 17 + 3))
 export { chorus, mtof, sec }
 /** Ajusta a la tonalidad las notas de paso que ni son del acorde ni de la escala (p. ej. b7 sobre un acorde maj7) */

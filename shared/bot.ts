@@ -35,7 +35,7 @@ export function drive(k: Kart, b: Brain, tr: Track, inp: Input, others: Kart[], 
     if (b.driftOn && !k.drift) inp.steer = -Math.sign(kk) * Math.max(0.5, Math.abs(inp.steer))
   }
   inp.drift = b.driftOn
-  if (!k.ground && k.trick === 0 && k.air > 0.12 && k.drift === 0 && b.skill > 0.3) inp.drift = !k.driftHeld && (k.h > 1.2 || !tr.solid[tr.idx(k.s)])
+  if (!k.ground && k.air > 0.12 && k.drift === 0 && b.skill > 0.3 && (k.trick === 0 || (k.trickT > 0.72 + (1 - b.skill) * 0.5 && k.h > 3))) { inp.drift = !k.driftHeld && (k.h > 1.2 || !tr.solid[tr.idx(k.s)]); if (inp.drift) { const q = Math.sin(t * 7.7 + b.phase * 3); inp.steer = q > 0.4 ? 0.6 : q < -0.4 ? -0.6 : 0 } }
   if (k.speed > 30 && Math.abs(a) > 0.75) inp.brake = 0.5
   if (k.speed < 3 && !k.locked && k.respT <= 0 && k.spinT <= 0) b.stuck += dt; else b.stuck = 0
 }
