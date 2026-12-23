@@ -188,17 +188,25 @@ in vec2 vUv;out vec4 o;uniform sampler2D t;uniform vec2 px;uniform float w;
 void main(){vec3 s=texture(t,vUv).rgb*4.;s+=(texture(t,vUv+px*vec2(-1,0)).rgb+texture(t,vUv+px*vec2(1,0)).rgb+texture(t,vUv+px*vec2(0,-1)).rgb+texture(t,vUv+px*vec2(0,1)).rgb)*2.;s+=texture(t,vUv+px*vec2(-1,-1)).rgb+texture(t,vUv+px*vec2(1,-1)).rgb+texture(t,vUv+px*vec2(-1,1)).rgb+texture(t,vUv+px).rgb;o=vec4(s/16.*w,1.);}`
 export const BLUR_F = /* glsl */`
 in vec2 vUv;out vec4 o;uniform sampler2D t,dp;uniform mat4 uReproj;uniform float amt,rad;uniform vec2 ctr;
-float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+uniform float seg;float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 void main(){
   vec4 c0=texture(t,vUv);float d=texture(dp,vUv).r;
   vec4 q=uReproj*vec4(vUv*2.-1.,d*2.-1.,1.);vec2 pu=q.xy/q.w*.5+.5;
   vec2 v=(vUv-pu)*amt;v+=(vUv-ctr)*rad;
   v*=c0.a;float l=length(v);v*=min(1.,.045/max(l,1e-5));
-  if(l<.0006){o=vec4(c0.rgb,1.);return;}
-  float j=ign(gl_FragCoord.xy)-.5;vec3 s=c0.rgb;float w=1.;
+  if(l<.0006){o=c0;return;}
+  // segunda pasada: tramo corto que borra la trama de la primera
+  if(seg>0.)v*=seg;float j=seg>0.?0.:ign(gl_FragCoord.xy)-.5;vec3 s=c0.rgb;float w=1.;
   for(int i=0;i<TAPS;i++){float f=(float(i)+.5+j)/float(TAPS)-.5;vec4 c=texture(t,vUv+v*f);float k=.02+c.a;s+=c.rgb*k;w+=k;}
-  o=vec4(s/w,1.);
+  o=vec4(s/w,c0.a);
 }`
+export const FXAA_F = /* glsl */`
+in vec2 vUv;out vec4 o;uniform sampler2D t;uniform vec2 px;
+float L(vec3 c){return dot(c,vec3(.299,.587,.114));}
+void main(){vec3 m=texture(t,vUv).rgb;float M=L(m),a=L(texture(t,vUv+px*vec2(-.5,-.5)).rgb),b=L(texture(t,vUv+px*vec2(.5,-.5)).rgb),c=L(texture(t,vUv+px*vec2(-.5,.5)).rgb),d=L(texture(t,vUv+px*vec2(.5,.5)).rgb);
+  float mn=min(M,min(min(a,b),min(c,d))),mx=max(M,max(max(a,b),max(c,d)));if(mx-mn<max(.045,mx*.11)){o=vec4(m,1.);return;}
+  vec2 r=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float q=max((a+b+c+d)*.03125,.0078);r=clamp(r/(min(abs(r.x),abs(r.y))+q),-8.,8.)*px;
+  vec3 A=.5*(texture(t,vUv+r*(1./3.-.5)).rgb+texture(t,vUv+r*(2./3.-.5)).rgb),B=A*.5+.25*(texture(t,vUv-r*.5).rgb+texture(t,vUv+r*.5).rgb);float l=L(B);o=vec4(l<mn||l>mx?A:B,1.);}`
 export const FINAL_F = /* glsl */`
 in vec2 vUv;out vec4 o;uniform sampler2D t,bl;uniform vec2 px;uniform float uBloom,uExp,uCa,uVig,uSat,uCon,uSharp,uFlash,uFade,uT,uRad;uniform vec3 uLift,uGain,uFlashC;uniform vec2 ctr;
 vec3 gt(vec3 x){const float P=1.,a=1.02,m=.22,l=.4,c=1.28,b=0.;

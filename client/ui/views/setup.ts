@@ -27,7 +27,7 @@ export function driverView(c: Ctx): View {
     el.style.setProperty('--k1', a); el.style.setProperty('--k2', b); el.style.setProperty('--c1', PORTRAIT_BG[l.char])
     pts.forEach((e, i) => e.classList.toggle('on', i === l.char)); kts.forEach((e, i) => e.classList.toggle('on', i === l.kart)); pns.forEach((e, i) => e.classList.toggle('on', i === l.paint))
     pns.forEach((e, i) => { const [x, y] = paintColors(l.char, i); e.style.setProperty('--a', x); e.style.setProperty('--b', y) })
-    num.textContent = p.num; nm.textContent = p.name; tt.textContent = p.title
+    num.textContent = p.num; nm.textContent = p.name; nm.style.fontStretch = p.name.length > 5 ? '92%' : ''; tt.textContent = p.title
     $(el, '.k-n').textContent = k.name; $(el, '.k-d').textContent = k.title; $(el, '.p-n').textContent = PAINTS[l.paint].name
     STATS.forEach(([s], i) => { bars[i].style.transform = `scaleX(${clamp((p.stats[s] + k.mod[s]) / 6, 0.09, 1)})` })
     if (from === 'char') { nameBox.classList.remove('sw'); void nameBox.offsetWidth; nameBox.classList.add('sw') }

@@ -157,7 +157,7 @@ function frame(dt: number) {
 }
 function loop(t: number) { requestAnimationFrame(loop); const ms = t - last; last = t; if (ms <= 0) return; gov.tick(ms); frame(Math.min(ms, 60) / 1000) }
 /** acceso para pruebas y captura */
-;(window as any).orbita = { e, host, ui, ctl, frame, get race() { return race }, get demo() { return demo }, get ses() { return ses }, get scene() { return scene }, gov, setScene, THREE }
+;(window as any).orbita = { e, host, ui, ctl, frame, audio, get race() { return race }, get demo() { return demo }, get ses() { return ses }, get scene() { return scene }, gov, setScene, THREE }
 
 async function boot() {
   ui.setLoading(.03, 'Despegando'); audio.load().catch(() => { })

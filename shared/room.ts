@@ -221,7 +221,8 @@ export class Room {
   }
   private rank() {
     const o = this.order; o.length = 0; for (const s of this.slots) if (s.used) o.push(s)
-    for (let i = 1; i < o.length; i++) { const v = o[i]; let j = i - 1; while (j >= 0 && before(v, o[j])) { o[j + 1] = o[j]; j-- } o[j + 1] = v }
+    // parte del orden anterior y pide medio metro de ventaja: dos karts empatados no bailan en la tabla
+    o.sort((a, b) => a.place - b.place); for (let i = 1; i < o.length; i++) { const v = o[i]; let j = i - 1; while (j >= 0 && before(v, o[j]) && (v.fin || v.prog > o[j].prog + .5)) { o[j + 1] = o[j]; j-- } o[j + 1] = v }
     for (let i = 0; i < o.length; i++) o[i].place = i + 1
   }
   private checkEnd() {

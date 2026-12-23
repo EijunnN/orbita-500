@@ -173,7 +173,7 @@ export function createHud(host: GameHost): Hud {
     // Velocidad: el número a ~20 Hz, el arco siempre
     if ((l.frame & 3) === 0) { const k = s.speed <= 0 ? 0 : s.speed > 999 ? 999 : s.speed | 0; if (k !== l.kmh) { l.kmh = k; spN.nodeValue = NUM[k] } }
     const a = s.speedNorm <= 0 ? 0 : s.speedNorm >= 1.4 ? 360 : (s.speedNorm * (360 / 1.4)) | 0
-    if (a !== l.arc) { l.arc = a; spC.transform = ROT[a]; spH.transform = ROT[a] }
+    if (a !== l.arc) { l.arc = a; spC.transform = ROT[a]; spH.transform = ROT[a > 344 ? 344 : a] }
     const b = s.boost <= 0 ? 0 : s.boost >= 1 ? 100 : (s.boost * 100) | 0
     if (b !== l.boost) { l.boost = b; spX.opacity = PCT[b] }
     if (s.nuts !== l.nuts) { const more = s.nuts > l.nuts && l.nuts >= 0; l.nuts = s.nuts; ntN.nodeValue = NUM[s.nuts]; nt.classList.toggle('max', s.nuts >= 10); if (more) nt.animate(popK, SPRING) }
@@ -208,8 +208,8 @@ export function createHud(host: GameHost): Hud {
       el.classList.toggle('cd', c > 0)
       st.className = c > 0 ? 'st on' : c === 0 ? 'st on gg' : 'st'
       for (let i = 0; i < 3; i++) stL[i].className = c === 0 ? 'g' : c > 0 && i <= 3 - c ? 'r' : ''
-      if (c > 0 && c <= 3) { host.sfx('count'); show(evCount, NUM[c]); stL[3 - c].animate(cellK, SPRING) }
-      else if (c === 0 && was !== -9) { host.sfx('go'); show(evCount, 'Ya') }
+      if (c > 0 && c <= 3) { host.sfx('count'); evCount.className = 'ec nu'; show(evCount, NUM[c]); stL[3 - c].animate(cellK, SPRING) }
+      else if (c === 0 && was !== -9) { host.sfx('go'); evCount.className = 'ec'; show(evCount, 'Ya') }
     }
     if (s.countdown > 0) { const v = s.startRev <= 0 ? 0 : s.startRev >= 1 ? 200 : (s.startRev * 200) | 0; if (v !== l.rev) { l.rev = v; stN.transform = REV[v] } }
 
@@ -228,7 +228,7 @@ export function createHud(host: GameHost): Hud {
   const evBox = $(el, '.ev'), feed = $$(el, '.fd-i')
   const mkEv = (cls: string, html: string) => { const e = h(`<div class="${cls}" hidden>${html}</div>`); evBox.append(e); e.addEventListener('animationend', x => { if (x.target === e) e.hidden = true }); return e }
   const evBand = mkEv('eb', '<div class="eb-s"></div><div class="eb-p"></div><b class="eb-t"></b>')
-  const evTrick = mkEv('ek', '<b class="ev-t"></b><span class="ek-s"><i></i><i></i><i></i></span>')
+  const evTrick = mkEv('ek', '<b class="ek-m"></b><b class="ev-t"></b><span class="ek-s"><i></i><i></i><i></i></span>')
   const evCount = mkEv('ec', '<b class="ev-t"></b>')
   const evLap = mkEv('el', '<span class="el-p"></span><b class="ev-t"></b><span class="el-n num"></span>')
   const evFin = mkEv('ef', '<div class="ef-c"></div><div class="ef-p"></div><b class="ef-t">Meta</b><b class="ef-n"></b>')
@@ -255,8 +255,8 @@ export function createHud(host: GameHost): Hud {
         case 'finalLap': show(evBand, 'Última vuelta'); break
         case 'lap': evLap.classList.toggle('best', e.best); $(evLap, '.el-n').textContent = fmt(e.ms); show(evLap, e.best ? 'Vuelta rápida' : `Vuelta ${e.lap}`); break
         case 'finish': $(evFin, '.ef-n').textContent = `${e.place}º`; show(evFin); break
-        case 'trick': evTrick.className = `ek ${TRK[e.level] ?? 'k1'}${e.name.length > 13 ? ' lg' : ''}`; show(evTrick, e.name); break
-        case 'boost': { const b = BST[e.kind]; if (b) { evTrick.className = `ek ${e.kind === 'start' ? 'k0' : 'k3 nk'}`; show(evTrick, b) } const x = $(el, '.sp'); if (!calm.matches) x.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], SPRING); break }
+        case 'trick': { const i = /^¡(Doble|Triple|Cuádruple|Quíntuple|x\d+) /.exec(e.name), w = i ? e.name.slice(i[0].length) : e.name; evTrick.className = `ek ${TRK[e.level] ?? 'k1'}${w.length > 9 ? ' lg' : ''}`; $(evTrick, '.ek-m').textContent = i ? '¡' + i[1] : ''; show(evTrick, w); break }
+        case 'boost': { const b = BST[e.kind]; if (b) { evTrick.className = `ek ${e.kind === 'start' ? 'k0' : 'k3 nk'} lg`; $(evTrick, '.ek-m').textContent = ''; show(evTrick, b) } const x = $(el, '.sp'); if (!calm.matches) x.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], SPRING); break }
         case 'hitBy': say(`${itemIcon(e.item)}<span><b>${safe(e.name)}</b> te ha dado</span>`, 'bad'); break
         case 'youHit': say(`${itemIcon(e.item)}<span>Le has dado a <b>${safe(e.name)}</b></span>`, 'good'); break
         case 'overtake': say(`${icon('up')}<span>Adelantas a <b>${safe(e.name)}</b></span>`, 'good'); break

@@ -44,8 +44,6 @@ ${NOISE}
 vec3 hue(float h){return clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);}
 void main(){
   int l=int(vM.w*255.+.5);
-  if(uGhost>0.&&h21(floor(gl_FragCoord.xy))<uGhost)discard;
-  float nf=smoothstep(1.2,2.9,length(uCam-vP));if(nf<1.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>=nf)discard;
   vec3 N=normalize(vN),V=normalize(uCam-vP),alb=vC.rgb;float ro=vM.x,me=vM.y,ao=vC.a;vec3 em=vC.rgb*vM.z*vM.z*8.;
   float coat=0.,fuzz=0.,sss=0.;
   if(l==4){vec2 u=vUv*uNumR.zw+uNumR.xy;vec4 t=texture(uNum,u);float disc=vC.r>.5?t.r:0.;float a=max(disc,max(t.g,t.b));if(a<.5)discard;alb=mix(vec3(.9,.82,.66),vec3(.012,.01,.03),t.g);if(vC.r<.5)alb=t.g>.5?vec3(.9,.82,.66):vec3(.012,.01,.03);coat=1.;ro=.3;}
@@ -72,7 +70,7 @@ void main(){
   c+=uGlow*(rm*2.4+.10+max(-N.y,0.)*.4)*(.6+.4*sin(uTime*24.));
   if(uStar>0.){vec3 h=hue(vR.y*.35+vR.z*.3-uTime*1.3);c=mix(c,c*.35+h*(.35+1.7*pow(1.-nv,1.6))*1.5,uStar);}
   c=mix(c,vec3(2.4,2.2,1.9),uFlash);
-  o=vec4(fogIt(c,vP),0.);
+  o=vec4(fogIt(c,vP)*uGhost,uGhost);
 }`
 let numTex: THREE.Texture | null = null
 function numbers(): THREE.Texture {
@@ -109,16 +107,20 @@ export class Racer {
     for (let q = 0; q < 3; q++) { j[B.BODY * 3 + q] = [0, .25, 0][q]; j[B.STEER * 3 + q] = k.j[B.STEER][q] }
     this.rig = new Rig(j); this.steerOff = [c.steer[0] - k.j[B.STEER][0], c.steer[1] - k.j[B.STEER][1], c.steer[2] - k.j[B.STEER][2]]; if (this.steerOff[2]) for (const h of [B.HL, B.HR]) { j[h * 3 + 1] -= this.steerOff[1] * 0; }
     this.ex = k.ex!; this.exR = k.exR!; this.wr = k.wr!
-    this.u = { uB: { value: this.rig.m }, uP1: { value: lin(colors[0]) }, uP2: { value: lin(colors[1]) }, uP3: { value: lin(colors[0].toLowerCase() === '#ffb01f' ? '#1B1A2E' : '#FFB01F') }, uNum: { value: numbers() }, uNumR: { value: new THREE.Vector4((load.char % 4) / 4, (load.char >> 2) / 2, .25, .5) }, uGlow: { value: new THREE.Vector3() }, uHeat: { value: 0 }, uBrake: { value: 0 }, uStar: { value: 0 }, uFlash: { value: 0 }, uGhost: { value: 0 }, uCharge: { value: 0 }, uLamp: { value: .4 } }
-    this.mat = e.shader(KV, KF, this.u); this.dm = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: KD, fragmentShader: 'void main(){}', uniforms: this.u, colorWrite: false, side: THREE.DoubleSide })
+    this.u = { uB: { value: this.rig.m }, uP1: { value: lin(colors[0]) }, uP2: { value: lin(colors[1]) }, uP3: { value: lin(colors[0].toLowerCase() === '#ffb01f' ? '#1B1A2E' : '#FFB01F') }, uNum: { value: numbers() }, uNumR: { value: new THREE.Vector4((load.char % 4) / 4, (load.char >> 2) / 2, .25, .5) }, uGlow: { value: new THREE.Vector3() }, uHeat: { value: 0 }, uBrake: { value: 0 }, uStar: { value: 0 }, uFlash: { value: 0 }, uGhost: { value: 1 }, uCharge: { value: 0 }, uLamp: { value: .4 } }
+    this.mat = e.shader(KV, KF, this.u, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }); this.dm = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: KD, fragmentShader: 'void main(){}', uniforms: this.u, colorWrite: false, side: THREE.DoubleSide })
     // la malla del volante de Rexa se desplaza: sus manos en reposo están relativas a su volante
     for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(mergeGeo(k.lods[i], c.lods[i]), this.mat); m.visible = i === (o.lod ?? 0); m.userData.dm = this.dm; this.lods.push(m); this.root.add(m); if (o.shadow !== false) e.addCaster(m, 'k') }
+    // solo profundidad: con el kart entero translúcido no se ven sus tripas
+    this.pm = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: KD, fragmentShader: 'void main(){}', uniforms: this.u, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }); this.pre = new THREE.Mesh(this.lods[0].geometry, this.pm); this.pre.renderOrder = 14; this.pre.visible = false; this.root.add(this.pre)
     e.scene.add(this.root); this.update(1 / 60)
   }
-  private steerOff: number[]
+  private steerOff: number[]; private pre: THREE.Mesh; private pm: THREE.ShaderMaterial
+  /** opacidad del kart entero (0..1): rivales pegados a la cámara y fantasma */
+  alpha = 1
   setColors(c: [string, string]) { this.u.uP1.value.copy(lin(c[0])); this.u.uP2.value.copy(lin(c[1])); this.u.uP3.value.copy(lin(c[0].toLowerCase() === '#ffb01f' ? '#1B1A2E' : '#FFB01F')) }
   setLod(i: number) { for (let k = 0; k < 3; k++) this.lods[k].visible = k === i }
-  dispose() { this.e.scene.remove(this.root); for (const m of this.lods) { m.geometry.dispose(); const i = this.e.casters.indexOf(m); if (i >= 0) this.e.casters.splice(i, 1) } this.mat.dispose(); this.dm.dispose() }
+  dispose() { this.e.scene.remove(this.root); for (const m of this.lods) { m.geometry.dispose(); const i = this.e.casters.indexOf(m); if (i >= 0) this.e.casters.splice(i, 1) } this.mat.dispose(); this.dm.dispose(); this.pm.dispose() }
   land(v: number) { this.heave.kick(-v * 2.6); this.sqS.kick(-v * 9); this.nod.kick(v * 5) }
   sq() { this.sqS.kick(2.4) }
   hop() { this.sqS.kick(4.5); this.heave.kick(.6) }
@@ -192,8 +194,8 @@ export class Racer {
     r.compute()
     // ---- material ----
     const g = LV[s.driftLv]; const U = this.u, k = s.drift && s.driftLv ? .16 : 0; U.uGlow.value.set(g[0] * k, g[1] * k, g[2] * k)
-    U.uHeat.value += ((s.boost > 0 ? 1 : .2 + .2 * sp + s.idleRev * .3) - U.uHeat.value) * Math.min(1, dt * 8); U.uBrake.value = s.brake ? 1 : 0; U.uStar.value += ((s.star ? 1 : 0) - U.uStar.value) * Math.min(1, dt * 6)
-    U.uGhost.value = s.ghost > 0 ? s.ghost : s.inv && Math.sin(t * 40) > .1 ? .5 : 0; U.uFlash.value = Math.max(0, U.uFlash.value - dt * 4)
+    U.uHeat.value += ((s.boost > 0 ? 1 : .08 + .18 * sp + s.idleRev * .35) - U.uHeat.value) * Math.min(1, dt * 8); U.uBrake.value = s.brake ? 1 : 0; U.uStar.value += ((s.star ? 1 : 0) - U.uStar.value) * Math.min(1, dt * 6)
+    { const a = Math.min(this.alpha, s.ghost > 0 ? s.ghost : s.inv && Math.sin(t * 40) > .1 ? .5 : 1), f = a < .995, V = this.lods[0].visible ? 0 : this.lods[1].visible ? 1 : 2; U.uGhost.value = f ? a : 1; if (this.pre.visible !== f) { this.pre.visible = f; for (const m of this.lods) m.renderOrder = f ? 15 : 0 } if (f) this.pre.geometry = this.lods[V].geometry } U.uFlash.value = Math.max(0, U.uFlash.value - dt * 4)
   }
 }
 export async function makeRacer(e: Engine, load: Loadout, colors: [string, string], o: { lod?: number; shadow?: boolean } = {}) { const [c, k] = await Promise.all([loadRig('c' + load.char), loadRig('k' + load.kart)]); return new Racer(e, load, c, k, colors, o) }
