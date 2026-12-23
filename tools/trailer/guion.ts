@@ -16,13 +16,13 @@ export const JOBS: Trabajo[] = [
     { id: 'b2', c: 1, desde: llega(72), cam: { k: 'rel', ang: [150, 62], d: [6.4, 4.8], u: [1.4, .7], lu: .7, fov: 50 } },
     { id: 'b3', c: 1, desde: llega(168), cam: { k: 'rel', w: 'delante', f: [-7, -3.4], r: [3, 2.6], u: [1.3, 1], lu: .6, lf: 2, fov: [60, 50] } },
     { id: 'b4', c: 2, desde: llega(356), hud: true },
-    { id: 'c0', c: 2, desde: llega(957), cam: { k: 'rel', ang: [-40, -112], d: [6, 4], u: [.4, .45], lu: .6, fov: [54, 46], rec: .8 }, slow: [1, .5], su: .25 },
+    { id: 'c0', c: 2, desde: llega(957), cam: { k: 'rel', ang: [-40, -112], d: [6, 4], u: [1.1, 1.3], lu: .6, fov: [54, 46], rec: .8 }, slow: [1, .5], su: .25 },
     { id: 'c1', c: 1, desde: llega(1080), cam: { k: 'fija', ds: 50, lat: 8, h: 1.1, zoom: [18, 60, 600] } },
   ] },
   { id: 'glacial', pista: 1, semilla: 21, dif: 0, yo: { char: 6, kart: 1, paint: 0 }, planos: [
     { id: 'g1', c: 1, desde: "r.phase==='count'&&r.t>-6.3", cam: { k: 'vuelo', s: [1370, 1470], lat: [-14, 4], h: [26, 12], look: 70, lh: 4, fov: [62, 52], ease: 'lin' }, card: { k: 'pista', a: 'Cometa Glacial', b: 'Cometa 41P, cara oculta', w: 9.6, total: 3.2 }, vol: .6 },
     { id: 'g2', c: 1, desde: llega(250), cam: { k: 'rel', ang: [165, 200], d: [6.5, 5], u: [.9, 1.2], lu: .7, fov: 58 }, card: { k: 'pista', a: 'Cometa Glacial', b: 'Cometa 41P, cara oculta', w: 9.6, t0: 1.6, total: 3.2 } },
-    { id: 'g3', c: 2, desde: llega(496), cam: { k: 'rel', ang: [70, 160], d: [6.6, 5.6], u: [.5, -.6], lu: .6, fov: [56, 46], muro: 0, rec: .8 }, slow: [1, .55], su: .2 },
+    { id: 'g3', c: 2, desde: llega(496), ajuste: 'orbita.race.me.cometT=0;orbita.race.item=0', cam: { k: 'rel', ang: [70, 160], d: [6.6, 5.6], u: [.5, -.6], lu: .6, fov: [56, 46], muro: 0, rec: .8 }, slow: [1, .55], su: .2 },
     { id: 'g4', c: 1, desde: "r.phase==='race'&&!k.ground&&k.air>.3&&k.s>1225&&k.s<1345", max: 95, cam: { k: 'rel', ang: [30, 62], d: [5.4, 4.4], u: [.7, .5], lu: .75, fov: [50, 44] } },
   ] },
   { id: 'fragua', pista: 2, semilla: 31, dif: 0, yo: { char: 3, kart: 2, paint: 0 }, planos: [
@@ -37,7 +37,7 @@ export const JOBS: Trabajo[] = [
     { id: 'k2', c: 1, desde: llega(360), cam: { k: 'rel', ang: [20, -20], d: [6.4, 5], u: [.9, .6], lu: .8, fov: 58 }, card: { k: 'pista', a: 'Neón Kuiper', b: 'Gran final del campeonato', w: 8.4, t0: 1.6, total: 3.2 } },
     { id: 'k3', c: 2, desde: llega(505), cam: { k: 'rel', ang: [160, 60], d: [7, 5.4], u: [1.2, -.4], lu: .5, fov: [58, 46], muro: 0, rec: .8 }, slow: [1, .5], su: .3 },
     { id: 'k4', c: 1, desde: llega(1230), hud: false },
-    { id: 'k5', c: 1, desde: llega(1412), cam: { k: 'rel', ang: [-40, -130], d: [6.4, 5.6], u: [.2, -.5], lu: .5, fov: 52, muro: 0, rec: .8 } },
+    { id: 'k5', c: 1, desde: llega(1412), ajuste: 'orbita.race.me.cometT=0;orbita.race.item=0', cam: { k: 'rel', ang: [-40, -130], d: [6.4, 5.6], u: [.2, -.5], lu: .5, fov: 52, muro: 0, rec: .8 } },
   ] },
   { id: 'objetos', pista: 0, semilla: 51, dif: 1, yo: { char: 1, kart: 0, paint: 0 }, planos: [
     { id: 'o1', c: 1, desde: llega(160), ajuste: usa(3), hud: true },
