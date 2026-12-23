@@ -38,7 +38,7 @@ void main(){
     // meta: damero y parrilla
     float ss2=s>uLen*.5?s-uLen:s;
     if(abs(ss2)<1.8&&al<hw){vec2 q=floor(vec2(lat/.9+40.,ss2/.9+40.));pc2=mod(q.x+q.y,2.)<.5?vec3(.86,.84,.78):vec3(.02);pa=1.;}
-    for(int i=0;i<8;i++){float gs=-7.-float(i)*5.2+1.6,gl2=(i%2==1?1.:-1.)*3.4;vec2 q=vec2(lat-gl2,ss2-gs);float bx=max(ln(q.y,0.,.09)*step(abs(q.x),1.25),max(ln(q.x,1.25,.08),ln(q.x,-1.25,.08))*step(-1.5,q.y)*step(q.y,.09));pc2=mix(pc2,vec3(.86,.84,.78),bx);pa=max(pa,bx);}
+    for(int i=0;i<8;i++){float gs=-7.-float(i)*5.2+1.6,gl2=(i%2==1?1.:-1.)*3.4;vec2 q=vec2(lat-gl2,ss2-gs);float bx=max(ln(q.y,0.,.09)*step(abs(q.x),1.25),max(ln(q.x,1.25,.08),ln(q.x,-1.25,.08))*step(-1.5,q.y)*step(q.y,.09))*step(abs(ss2),70.);pc2=mix(pc2,vec3(.86,.84,.78),bx);pa=max(pa,bx);}
     pa*=wear*.94;c=mix(c,pc2*(.86+.2*d2.z),pa);ro=mix(ro,.46,pa);
   } else if(sf<1.5){ // metal de rampa
     c=uRC[5]*(.5+d1.z*.9);ro=.36+.3*(d1.w-.5);me=.85;float e=smoothstep(hw-1.25,hw-1.2,al);float ch=step(fract((s+al)/1.8),.5);c=mix(c,mix(vec3(.02),uRC[2],ch),e);me=mix(me,0.,e);

@@ -163,7 +163,7 @@ export class Race {
     if (this.ghost) this.ghostStep(dt)
     this.items(dt); this.fx.end(dt)
     if (this.pulses.length) { const P = this.pulses[0]; P.t += dt; const R = P.t * 95; this.pulseMesh.visible = true; this.pulseMesh.position.set(P.x, P.y + .8, P.z); this.pulseMesh.scale.set(R, 1 + R * .06, R); (this.pulseMesh.material as THREE.ShaderMaterial).uniforms.uA.value = cl(1.2 - P.t); if (P.t > 1.2) { this.pulses.shift(); this.pulseMesh.visible = false } }
-    this.cheer = Math.max(.12, this.cheer - dt * .25); this.w.cheer.value += (this.cheer - this.w.cheer.value) * ez(4, dt); this.w.update(dt, C)
+    this.cheer = Math.max(.12, this.cheer - dt * .25); this.w.cheer.value += (this.cheer - this.w.cheer.value) * ez(4, dt); this.w.raceT = this.t; this.w.update(dt, C)
   }
   private brakeIn = 0
   private remote(q: Rem, dt: number, C: THREE.Vector3) {
@@ -208,7 +208,7 @@ export class Race {
     this.brakeIn = inp.brake; const e = this.o.e, k = this.me, c = this.cam, R = this.meR.root, S = this.o.settings()
     e.shadowFocus.set(k.x + k.dx * 13, k.y + k.dy * 13, k.z + k.dz * 13); if (this.camFn && this.camFn(dt)) return
     if (this.phase === 'load' || (this.phase === 'count' && this.t < -3.3)) { const q = this.phase === 'load' ? 0 : cl((this.t + 6.4) / 3.1), sh = Math.min(1, Math.floor(q * 2)); if (sh !== this.prevShot) { e.cut(); this.prevShot = sh } this.introCam(Math.min(.9999, q)); e.radial = 0; this.fovFit(); return }
-    if (this.phase === 'end') { this.finT += dt; if (this.finT > .9) { const T = this.finT - .9, an = Math.PI - .5 * Math.cos(T * .42) - .12, d = 4.4 + Math.sin(T * .5) * .5, tr = this.tr, g = this.g; if (T - dt <= 0) e.cut()
+    if (this.phase === 'end') { this.finT += dt; if (this.finT > .9) { const T = this.finT - .9, an = Math.PI - .5 * Math.cos(T * .42) - .12, d = 5 + Math.sin(T * .5) * .5, tr = this.tr, g = this.g; if (T - dt <= 0) e.cut()
       // en coordenadas de pista: nunca atraviesa los muros
       const ds = -Math.cos(an) * d, s = tr.wrap(k.s + ds), i = tr.idx(s), lat = Math.max(1.1 - tr.limL(i), Math.min(tr.limR(i) - 1.1, k.lat + Math.sin(an) * d)), h = 1.5 + Math.max(tr.surfH(s, lat), k.h * .9); tr.at(s, g)
       e.cam.position.set(g.px + g.rx * lat + g.ux * h, g.py + g.ry * lat + g.uy * h, g.pz + g.rz * lat + g.uz * h); e.cam.up.set(k.ux * .3, 1, k.uz * .3).normalize(); e.cam.lookAt(R.position.x + k.ux * .85, R.position.y + k.uy * .85, R.position.z + k.uz * .85); e.cam.fov = 46; e.radial = 0; this.fovFit(); return } }

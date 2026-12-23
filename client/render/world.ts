@@ -126,9 +126,11 @@ export class WorldView {
     g.setAttribute('iPos', new THREE.InstancedBufferAttribute(ip, 4)); g.setAttribute('iCol', new THREE.InstancedBufferAttribute(ic, 3)); g.instanceCount = n; const m = new THREE.Mesh(g, this.e.shader(M.FLAG_V, M.FLAG_F, {}, { side: THREE.DoubleSide })); m.frustumCulled = false; this.group.add(m); this.disp.push(g, m.material as THREE.Material)
   }
   private hoops(h: number[]) {
-    const mat = this.e.shader(`out vec3 vP,vN;out float vA;uniform float uTime;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vA=atan(position.y,position.x);gl_Position=projectionMatrix*viewMatrix*w;}`, `in vec3 vP,vN;in float vA;layout(location=0) out vec4 o;uniform float uTime;uniform vec3 uCam,uPC[2];${s2l}void main(){float s=step(.5,fract(vA*6./3.14159-uTime*.9));vec3 V=normalize(uCam-vP);float f=pow(1.-abs(dot(V,normalize(vN))),2.);vec3 c=mix(uPC[0],uPC[1],s)*(1.7+1.8*f);o=vec4(c,1.);}`, { uPC: { value: this.th.pad.map(lin) } }); this.disp.push(mat)
+    const mat = this.e.shader(`out vec3 vP,vN;out vec2 vA;uniform float uTime;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vA=position.xy;gl_Position=projectionMatrix*viewMatrix*w;}`, `in vec3 vP,vN;in vec2 vA;layout(location=0) out vec4 o;uniform float uTime;uniform vec3 uCam,uPC[2];${s2l}void main(){float s=step(.5,fract(atan(vA.y,vA.x)*6./3.14159-uTime*.9));vec3 V=normalize(uCam-vP);float f=pow(1.-abs(dot(V,normalize(vN))),2.);vec3 c=mix(uPC[0],uPC[1],s)*(1.7+1.8*f);o=vec4(c,1.);}`, { uPC: { value: this.th.pad.map(lin) } }); this.disp.push(mat)
     const v = new THREE.Vector3(); for (let i = 0; i < h.length; i += 7) { const g = new THREE.TorusGeometry(h[i + 6], 0.3, 10, 72), m = new THREE.Mesh(g, mat); m.position.set(h[i], h[i + 1], h[i + 2]); v.set(h[i] + h[i + 3], h[i + 1] + h[i + 4], h[i + 2] + h[i + 5]); m.lookAt(v); this.group.add(m); this.rings.push(m); this.disp.push(g) }
   }
+  /** reloj de carrera: los obstáculos se dibujan donde golpean */
+  raceT?: number
   update(dt: number, cam: THREE.Vector3) {
     for (const i of this.insts) i.m.visible = i.c.distanceTo(cam) - i.r < i.far
     this.cull(this.e.cam, this.e.shadowFocus)

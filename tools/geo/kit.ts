@@ -14,6 +14,12 @@ export const RUB = (c: string | V3 = '#23232B') => mt(c, 0.8, 0, 0, DET.RUBBER)
 export const GLASS = (c: string | V3 = '#2A4A5E') => mt(c, 0.08, 0.6, 0, DET.FLAT)
 
 const font = opentype.parse(readFileSync(new URL('../fonts/BowlbyOne.ttf', import.meta.url)).buffer as ArrayBuffer)
+/** quita puntos casi alineados de un contorno cerrado (Douglas-Peucker): si están muy juntos, el bisel se cruza y rellena esquinas */
+const poda = (p: [number, number][], tol: number): [number, number][] => {
+  const n = p.length; let b = 0, bd = -1; for (let i = 1; i < n; i++) { const d = Math.hypot(p[i][0] - p[0][0], p[i][1] - p[0][1]); if (d > bd) { bd = d; b = i } }
+  const q = [...p, p[0]], keep = new Set([0, b]), rec = (a: number, c: number) => { let m = -1, md = tol; const [x0, y0] = q[a], dx = q[c][0] - x0, dy = q[c][1] - y0, l = Math.hypot(dx, dy) || 1; for (let i = a + 1; i < c; i++) { const d = Math.abs((q[i][0] - x0) * dy - (q[i][1] - y0) * dx) / l; if (d > md) { md = d; m = i } } if (m > 0) { keep.add(m); rec(a, m); rec(m, c) } }
+  rec(0, b); rec(b, n); const o = [...keep].sort((x, y) => x - y).map(i => p[i]); return o.length > 2 ? o : p
+}
 /** texto extruido centrado en x, base en y=0, mirando a +Z */
 export function text(g: G, s: string, size: number, depth: number, o: { shear?: number; bev?: number; side?: Mt; width?: number } = {}) {
   const path = font.getPath(s, 0, 0, size) as any, conts: [number, number][][] = []; let cur: [number, number][] = []; const st = 5
@@ -26,7 +32,7 @@ export function text(g: G, s: string, size: number, depth: number, o: { shear?: 
   // en TrueType el contorno exterior va en horario (y invertida => según signo); normaliza
   const inside = (p: [number, number], q: [number, number][]) => { let r = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > p[1]) !== (q[j][1] > p[1]) && p[0] < (q[j][0] - q[i][0]) * (p[1] - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) r = !r; return r }
   const [ext, inn] = out.length && hol.some(h => inside(h[0], out[0])) || out.length >= hol.length ? [out, hol] : [hol, out]
-  g.at(mul(S(sc, sc, 1), T(-(x0 + x1) / 2, 0, 0)), () => { for (const e of ext) { const E = area(e) > 0 ? e : [...e].reverse(); const H = inn.filter(h => inside(h[0], e)).map(h => area(h) < 0 ? h : [...h].reverse()); g.extrude(E as any, depth, o.bev ?? size * 0.02, H as any) } })
+  g.at(mul(S(sc, sc, 1), T(-(x0 + x1) / 2, 0, 0)), () => { for (const e of ext) { const tol = size * .011, E = poda(area(e) > 0 ? e : [...e].reverse(), tol); const H = inn.filter(h => inside(h[0], e)).map(h => poda(area(h) < 0 ? h : [...h].reverse(), tol)); g.extrude(E as any, depth, o.bev ?? size * 0.02, H as any) } })
   return (x1 - x0) * sc
 }
 /** viga entre dos puntos, sección cuadrada */
