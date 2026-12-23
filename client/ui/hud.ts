@@ -243,13 +243,18 @@ export function createHud(host: GameHost): Hud {
     o.classList.add('old')
     e.className = `fd-i ${kind}`; e.innerHTML = `<span class="fd-p"></span>${html}`; void e.offsetWidth; e.classList.add('run')
   }
+  let preT = 0
   const TRK = ['', 'k1', 'k2', 'k3']
   const BST: Record<string, string> = { start: 'Salida turbo', drift3: 'Derrape perfecto' }
 
   return {
     el, frame,
     setTrack(o) { const d = outlinePath(o); m0.setAttribute('d', d); m1.setAttribute('d', d) },
-    reset() { L = fresh(); for (const r of rows) { r.pos = -1; r.gapV = -9 } for (const e of $$(evBox, ':scope > div')) e.hidden = true; for (const f of feed) f.className = 'fd-i'; dr.classList.remove('on'); ww.classList.remove('on'); itEl.classList.remove('has', 'roll'); for (const x of itSp) x.className = ''; df.opacity = '0'; cmS.opacity = '0' },
+    reset() {
+      // todo el HUD se pinta una vez, invisible, mientras aún tapa la carga: si no, el primer cartel cuesta un tirón
+      if (!evCount.textContent) { for (const e of [evBand, evTrick, evCount, evLap]) e.querySelector('b.ev-t,b.eb-t')!.textContent = e === evCount ? '3' : '¡Mortal!'; for (const f of feed) f.innerHTML = `<span class="fd-p"></span>${icon('nut')}Adelantas a Rexa` }
+      el.classList.add('pre'); clearTimeout(preT); preT = window.setTimeout(() => el.classList.remove('pre'), 700)
+      L = fresh(); for (const r of rows) { r.pos = -1; r.gapV = -9 } for (const e of $$(evBox, ':scope > div')) e.hidden = true; for (const f of feed) f.className = 'fd-i'; dr.classList.remove('on'); ww.classList.remove('on'); itEl.classList.remove('has', 'roll'); for (const x of itSp) x.className = ''; df.opacity = '0'; cmS.opacity = '0' },
     event(e) {
       switch (e.t) {
         case 'finalLap': show(evBand, 'Última vuelta'); break

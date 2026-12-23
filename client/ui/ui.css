@@ -385,7 +385,9 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 
 /* =====================================================================  HUD  */
 .hud{position:absolute;inset:0;contain:strict;font-weight:800;transition:opacity .2s}
-.hud.off{opacity:0}
+.hud.off{opacity:.004}/* no 0: así se rasteriza durante la carga y no al aparecer */
+.hud.pre .st,.hud.pre .it-r,.hud.pre .it-i span{visibility:visible}.hud.pre .st{transform:none;transition:none}.hud.pre .ww{display:flex}
+.hud.pre .df,.hud.pre .dr,.hud.pre .cm,.hud.pre .fd-i{opacity:1;transition:none}.hud.pre .ev>[hidden]{display:block!important;animation:none}
 .hud b,.hud u,.hud i{font-style:normal;text-decoration:none}
 /* Torre */
 .tw{position:absolute;left:var(--sl);top:var(--st);width:3.5rem;contain:layout style}
@@ -478,8 +480,8 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .st-t::after{content:"";position:absolute;left:0;right:0;bottom:-.2rem;height:.2rem;background:var(--tri)}
 .st-l{position:absolute;inset:.76rem 0 0;display:flex;justify-content:center;gap:.24rem;transform:var(--uk)}
 .st-l i{position:relative;width:1.32rem;height:1.32rem;border-radius:50%;background:var(--ink2);box-shadow:inset 0 0 0 .1rem #0F0E1C}
-.st-l u{position:absolute;inset:.1rem;border-radius:50%;opacity:0;background:radial-gradient(circle at 36% 30%,#FFD9C2 0 9%,var(--red) 10%)}
-.st-l .r u{opacity:1}.st-l .g u{opacity:1;background:radial-gradient(circle at 36% 30%,#fff 0 9%,#1FD6B4 10%)}
+.st-l u{position:absolute;inset:.1rem;border-radius:50%;opacity:0;background:var(--red)}.st-l u::before{content:"";position:absolute;left:25%;top:19%;width:20%;height:20%;border-radius:50%;background:#FFE3D2}
+.st-l .r u{opacity:1}.st-l .g u{opacity:1;background:#1FD6B4}.hud.pre .st-l u{opacity:1}
 .st-r{position:absolute;left:0;right:.4rem;top:2.25rem;height:.62rem;transform:var(--k);box-shadow:0 0 0 .07rem var(--ink);background:linear-gradient(90deg,var(--ink2) 0 30%,var(--mango) 30% 61.4%,var(--ink) 61.4% 62%,var(--teal) 62% 82%,var(--ink) 82% 82.6%,var(--red) 82.6%)}
 .st.gg .st-r{opacity:0}
 .st-z{position:absolute;left:62%;width:20%;text-align:center;font-size:.3rem;line-height:.6rem}

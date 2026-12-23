@@ -22,7 +22,7 @@ const az = new URLSearchParams(location.search).has('cap') ? 0 : Math.random() *
 
 // ---------- calidad ----------
 function detect(): Tier {
-  if (Q.has('q')) return +Q.get('q')! as Tier
+  if (/^[0-3]$/.test(Q.get('q') ?? '')) return +Q.get('q')! as Tier
   const m = { low: 0, medium: 1, high: 2, ultra: 3 }[settings.quality as string]; if (m !== undefined) return m as Tier
   const saved = +(localStorage.getItem('orbita.tier') ?? -1); const g = document.createElement('canvas').getContext('webgl2'), x = g?.getExtension('WEBGL_debug_renderer_info'), n = String(g && (x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER))).toLowerCase(); g?.getExtension('WEBGL_lose_context')?.loseContext()
   let t: Tier = 1

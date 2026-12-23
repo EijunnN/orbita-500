@@ -61,7 +61,7 @@ export class Race {
     { const g = new THREE.TorusGeometry(1, .06, 8, 64); g.rotateX(Math.PI / 2); this.pulseMesh = new THREE.Mesh(g, e.shader(`out vec3 n,p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`, `in vec3 n,p;layout(location=0) out vec4 o;uniform float uA;void main(){float w=1./gl_FragCoord.w;float f=abs(dot(normalize(n),normalize(cameraPosition-p)));o=vec4(vec3(2.6,.5,2.9)*uA*smoothstep(3.,20.,w)*(.12+f*f),0.);}`, { uA: { value: 1 } }, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })); this.pulseMesh.visible = false; this.pulseMesh.frustumCulled = false; e.scene.add(this.pulseMesh) }
     onP(.9)
     // calentamiento: compila todos los sombreadores antes de salir
-    this.introCam(0); this.visual(1 / 60, 0); e.cam.updateMatrixWorld(); await Promise.all([e.warm(), this.w.sky.ready]); e.cut(); e.render(1 / 60); onP(1); this.ready = true
+    this.introCam(0); this.visual(1 / 60, 0); e.cam.updateMatrixWorld(); await Promise.all([e.warm(), this.w.sky.ready]); e.firstDraw(); e.render(1 / 60); onP(1); this.ready = true
   }
   dispose() { this.ev?.stop(); for (const r of this.rem) { r.ev?.stop(); r.r.dispose() } this.meR?.dispose(); this.ghost?.r.dispose(); this.fx?.dispose(); this.w?.dispose(); if (this.pulseMesh) this.o.e.scene.remove(this.pulseMesh); this.o.audio.finalLap(false); this.o.audio.ambience(0, 0) }
 

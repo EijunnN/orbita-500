@@ -132,6 +132,14 @@ export class Engine {
     const ps = new THREE.Scene(); for (const m of [this.mDown, this.mUp, this.mBlur, this.mFinal, this.mAA]) ps.add(new THREE.Mesh(this.fs.geometry, m)); go(ps, this.fsC)
     await Promise.all([this.ready, ...jobs])
   }
+  /** dibuja una vez todo, también lo oculto: el controlador termina de compilar y sube la geometría ahora y no en plena carrera */
+  firstDraw() {
+    const sv: [any, boolean, boolean, number | undefined, number | undefined][] = []
+    this.scene.traverse((o: any) => { const g = o.geometry, ig = g?.isInstancedBufferGeometry; sv.push([o, o.visible, o.frustumCulled, o.isInstancedMesh ? o.count : undefined, ig ? g.instanceCount : undefined]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; if (ig && !g.instanceCount) g.instanceCount = 1 })
+    this.cut(); this.render(1 / 60); this.render(1 / 60)
+    for (let i = sv.length; i--;) { const [o, v, f, c, n] = sv[i]; o.visible = v; o.frustumCulled = f; if (c !== undefined) o.count = c; if (n !== undefined) o.geometry.instanceCount = n }
+    this.cut()
+  }
   render(dt: number) {
     const r = this.r; this.time += dt; this.u.uTime.value = this.time; r.info.reset()
     const cam = this.cam; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.u.uCam.value.setFromMatrixPosition(cam.matrixWorld)
