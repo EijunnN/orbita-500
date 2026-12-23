@@ -10,7 +10,10 @@ export const saturno: Theme = {
         { dir: [0.95, 0.5, 0.25], r: 0.07, kind: 1, c: [[0.02, 0.1, 0.3], [0.05, 0.3, 0.5], [0.3, 0.42, 0.16], [0.62, 0.5, 0.3]], spin: 0.006 },
       ] },
     road: ['#77727A', '#35323A', '#FFB01F', '#F4EFE2', '#F0432A', '#12A7A0'], wet: 0, water: ['#4FE0C8', '#12A0A8', '#07505E', '#F4FBF6'], pad: ['#FF8A1F', '#FFE14A'], macro: true, crowd: [],
+    // hoja de palmera: como la de los árboles, con el envés oscuro
+    mats(e) { const m = e.mat({ inst: true, wind: true, leaf: true, double: true }); m.fragmentShader = m.fragmentShader.replace('vec3 alb=vC.rgb;', 'vec3 alb=vC.rgb;if(!gl_FrontFacing)alb*=vec3(.4,.5,.42);'); return { palma: m } },
     extra(e, v) {
+    { const D = [35, 60, 90, 120][e.q.tier], l = (v.group.children as THREE.Mesh[]).filter(o => o.name.startsWith('roces')).map(o => ({ o, s: o.geometry.boundingSphere!.clone().applyMatrix4(o.matrixWorld) })); for (const q of l) q.o.userData.off = true; v.update2.push((_t, _d, c) => { for (const q of l) q.o.visible = q.s.distanceToPoint(c) < D }) }
     const z = v.group.children.find(o => o.name === 'dirigible') as THREE.Mesh | undefined; if (!z) return
     const c = e.worldBox.getCenter(new THREE.Vector3()), r = e.worldBox.getSize(new THREE.Vector3()), base = z.matrix.clone(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), o = new THREE.Vector3(1, 1, 1), eu = new THREE.Euler(); z.frustumCulled = false
     v.update2.push(t => { const a = t * .021 + .9; p.set(c.x + Math.cos(a) * r.x * .3, 52 + Math.sin(t * .23) * 2, c.z + Math.sin(a) * r.z * .33); eu.set(Math.sin(t * .31) * .03, -a - Math.PI * 0, Math.sin(t * .27) * .04); q.setFromEuler(eu); z.matrix.compose(p, q, o).multiply(base); z.matrixWorldNeedsUpdate = true }); void m

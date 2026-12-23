@@ -3,6 +3,7 @@
 import p, { type Page } from 'puppeteer-core'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { PAGE } from './trailer/page.ts'
+import { DISP } from './trailer/disp.ts'
 import { JOBS, ORDEN, type Plano } from './trailer/guion.ts'
 const modo = (process.argv[2] ?? 'fotos') as 'fotos' | 'previa' | 'final', filtro = process.argv[3]?.split(',')
 const C = { fotos: { w: 960, h: 540, fps: 30, dpr: 1, sub: 1, q: 3, n: 4 }, previa: { w: 960, h: 540, fps: 30, dpr: 1, sub: 1, q: 3, n: 4 }, final: { w: 1920, h: 1080, fps: 60, dpr: 1.5, sub: 5, q: 3, n: 3 } }[modo]
@@ -13,22 +14,25 @@ async function job(J: (typeof JOBS)[number]) {
   const b = await p.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--mute-audio', '--disable-background-timer-throttling'], protocolTimeout: 600000 })
   try {
     const g: Page = await b.newPage(); await g.setViewport({ width: C.w, height: C.h }); g.on('pageerror', e => console.log('!', J.id, String(e).slice(0, 200))); await g.evaluateOnNewDocument(PAGE)
-    await g.goto(`${ORIGEN}/?cap=1&q=${C.q}&dpr=${C.dpr}`); const w = (f: string) => g.waitForFunction(f, { timeout: 120000, polling: 50 }); await w(`window.orbita&&orbita.ui.current==='title'`)
-    await g.evaluate(`TR.init();TR.seed(${J.semilla ?? 7})`)
+    const dis = !!J.dispositivos, w = (f: string) => g.waitForFunction(f, { timeout: 120000, polling: 50 })
+    if (dis) { await g.setRequestInterception(true); const h = (r: any) => r.url().endsWith('/_tr') ? r.respond({ status: 200, contentType: 'text/html', body: DISP(ORIGEN, C.q) }) : r.continue(); g.on('request', h); await g.goto(ORIGEN + '/_tr'); g.off('request', h); await g.setRequestInterception(false); await g.evaluate('TD.init()') }
+    else { await g.goto(`${ORIGEN}/?cap=1&q=${C.q}&dpr=${C.dpr}`); await w(`window.orbita&&orbita.ui.current==='title'`)
+    await g.evaluate(`TR.init();TR.seed(${J.semilla ?? 7})`) }
     if (J.pista !== undefined) { await g.evaluate(`orbita.host.loadout=${JSON.stringify(J.yo ?? { char: 0, kart: 0, paint: 0 })};orbita.host.playerName='${J.nombre ?? 'Tú'}';orbita.host.startSolo({track:${J.pista},mode:'quick',difficulty:${J.dif ?? 0}})`); await w(`orbita.scene==='race'`); await g.evaluate(`orbita.race.demo=true;TR.seed(${J.semilla ?? 7})`) }
     if (J.prep) { await g.evaluate(J.prep); if (J.espera) await w(J.espera) }
     for (const s of pl) {
       if (s.desde) { const ok = await g.evaluate(`TR.skip(${JSON.stringify(s.desde)},${s.max ?? 70})`); if (!ok) { console.log('✗ no llegó', s.id, await g.evaluate(`orbita.race&&[orbita.race.t,orbita.race.me.s,orbita.race.phase]`)); continue } }
       if (s.ajuste) { await g.evaluate(s.ajuste); if (s.espera) await w(s.espera) }
       const D = dur(s), N = Math.round(D * C.fps), { id, c, desde, ajuste, max, espera, pre, ...R } = s
-      await g.evaluate(`{const S=${JSON.stringify({ ...R, dur: D })};${pre ? `S.pre=new Function('T',${JSON.stringify(pre)});` : ''}TR.start(S)}`)
-      if (modo === 'fotos') { const at = [.04, .35, .65, .97].map(x => Math.round(x * (N - 1))); let k = 0; for (let i = 0; i < N; i++) { await g.evaluate(`TR.frame(${C.fps},1)`); if (i === at[k]) await g.screenshot({ path: `${OUT}${id}-${k++}.jpg` as any, type: 'jpeg', quality: 88 }) } }
+      await g.evaluate(`{const S=${JSON.stringify({ ...R, dur: D })};${pre ? `S.pre=new Function('T',${JSON.stringify(pre)});` : ''}${dis ? 'TD' : 'TR'}.start(S)}`)
+      const paso = dis ? `TD.frame(${C.fps})` : `TR.frame(${C.fps},${C.sub})`
+      if (modo === 'fotos') { const at = [.04, .35, .65, .97].map(x => Math.round(x * (N - 1))); let k = 0; for (let i = 0; i < N; i++) { await g.evaluate(paso); if (i === at[k]) await g.screenshot({ path: `${OUT}${id}-${k++}.jpg` as any, type: 'jpeg', quality: 88 }) } }
       else {
         const ff = Bun.spawn(['ffmpeg', '-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(C.fps), '-c:v', modo === 'final' ? 'png' : 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', modo === 'final' ? 'medium' : 'veryfast', '-crf', modo === 'final' ? '10' : '20', '-pix_fmt', modo === 'final' ? 'yuv444p' : 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709', `${OUT}${id}.mp4`], { stdin: 'pipe', stderr: 'inherit' })
-        for (let i = 0; i < N; i++) { await g.evaluate(`TR.frame(${C.fps},${C.sub})`); ff.stdin.write(await g.screenshot(modo === 'final' ? { type: 'png', optimizeForSpeed: true } : { type: 'jpeg', quality: 92 })); await ff.stdin.flush() }
+        for (let i = 0; i < N; i++) { await g.evaluate(paso); ff.stdin.write(await g.screenshot(modo === 'final' ? { type: 'png', optimizeForSpeed: true } : { type: 'jpeg', quality: 92 })); await ff.stdin.flush() }
         ff.stdin.end(); await ff.exited
       }
-      writeFileSync(`${OUT}${id}.json`, JSON.stringify(await g.evaluate(`({ev:TR.ev,eng:TR.eng})`))); await g.evaluate('TR.rec=false;TR.shot=null;TR.card()'); console.log('✓', id, D.toFixed(1) + 's')
+      writeFileSync(`${OUT}${id}.json`, JSON.stringify(await g.evaluate(`({ev:TR.ev,eng:TR.eng})`))); if (!dis) await g.evaluate('TR.rec=false;TR.shot=null;TR.card()'); console.log('✓', id, D.toFixed(1) + 's')
     }
   } catch (e) { console.log('✗', J.id, String(e).slice(0, 300)) } finally { await b.close() }
 }

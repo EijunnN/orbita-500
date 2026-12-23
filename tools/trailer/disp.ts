@@ -1,0 +1,24 @@
+// Plano «en el móvil y en el navegador»: dos juegos de verdad dentro de un portátil y un teléfono.
+export const DISP = (origen: string, q: number) => String.raw`<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:"Anybody";src:url(/fonts/anybody-italic-var.woff2) format("woff2");font-weight:100 900;font-stretch:50% 150%;font-style:normal}
+@font-face{font-family:"Sofia XC";src:url(/fonts/sofia-sans-xcond-var.woff2) format("woff2");font-weight:1 1000;font-style:normal}
+*{box-sizing:border-box;margin:0}html{font-size:calc(100vh/10.8)}body{background:#1B1A2E;overflow:hidden;height:100vh;position:relative;font-family:"Anybody";color:#F7E8CC}
+.bg{position:absolute;inset:-30%;transform:skewX(-11.3deg)}.bg i{position:absolute;top:0;bottom:0;width:1.5rem}
+.dev{position:absolute;background:#0F0E1C;box-shadow:.22rem .24rem 0 rgba(10,9,20,.55)}.dev iframe{position:absolute;border:0;transform-origin:0 0;background:#1B1A2E}
+.lap{left:1.1rem;top:1.05rem;width:11.6rem;height:6.72rem;border-radius:.26rem;padding:.16rem}.base{position:absolute;left:.2rem;top:7.77rem;width:13.4rem;height:.42rem;background:#D9C6A3;border-radius:.05rem .05rem .3rem .3rem;box-shadow:.22rem .24rem 0 rgba(10,9,20,.55)}.base::after{content:"";position:absolute;left:5.7rem;top:0;width:2rem;height:.14rem;background:#1B1A2E;border-radius:0 0 .1rem .1rem}
+.mov{left:10.05rem;top:5.35rem;width:8.2rem;height:3.95rem;border-radius:.5rem;padding:.17rem .2rem;border:.05rem solid #D9C6A3}.mov .p{position:absolute;inset:.17rem .2rem;border-radius:.34rem;overflow:hidden}
+.t{position:absolute;font-weight:900;font-stretch:140%;line-height:.95;white-space:nowrap;-webkit-text-stroke:.2rem #1B1A2E;paint-order:stroke fill}
+</style><div class=bg></div><div class=lap-w style="position:absolute;inset:0"><div class="dev lap"><iframe id=f0 width=1280 height=720></iframe></div><div class=base></div></div><div class="dev mov"><div class=p><iframe id=f1 width=880 height=407></iframe></div></div><div class=t id=t0 style="left:13.2rem;top:1.6rem;font-size:.94rem"></div><div class=t id=t1 style="left:13.2rem;top:2.6rem;font-size:.94rem;color:#FFB01F"></div><div class=t id=t2 style="left:13.25rem;top:3.7rem;font:800 .46rem/1 'Sofia XC';-webkit-text-stroke:.08rem #1B1A2E"></div>
+<script>
+const TD=window.TD={rec:false,t:0},F=[f0,f1],bg=document.querySelector('.bg'),C=['#F0432A','#FFB01F','#12A7A0'];for(let i=0;i<9;i++)for(let k=0;k<3;k++){const e=document.createElement('i');e.style.left=(i*5.2+k*1.56)+'rem';e.style.background=C[k];e.style.opacity=.5;bg.append(e)}
+const rem=()=>innerHeight/10.8,out=u=>1-Math.pow(1-Math.max(0,Math.min(1,u)),4);
+TD.w=()=>F.map(f=>f.contentWindow);
+TD.init=async()=>{F[0].src='${origen}/?cap=1&q=${q}&dpr=1';F[1].src='${origen}/?cap=1&q=${Math.min(q, 2)}&dpr=1.5';F[0].style.transform='scale('+(11.28*rem()/1280)+')';F[0].style.left=F[0].style.top='.16rem';F[1].style.transform='scale('+(7.7*rem()/880)+')'
+ for(;;){await new Promise(r=>setTimeout(r,200));if(TD.w().every(w=>w.orbita&&w.orbita.ui.current==='title'))break}const p=F[1].contentDocument.getElementById('ui');p.classList.add('is-touch','by-ptr');F[1].contentWindow.orbita.ui.touch.active=true;for(const w of TD.w()){w.TR.init();for(const n of ['play','voice'])w.orbita.audio[n]=()=>{}}}
+const N=['Vera','Leo','Marta','Nico','Sol','Iván','Teo','Ana'];
+TD.lobby=n=>TD.w().forEach((w,i)=>{const o=w.orbita;if(o.ui.current!=='lobby'){o.ui.show('online');o.ui.show('lobby')}o.ui.setLobby({code:'NEON',isPublic:false,track:3,maxPlayers:8,bots:true,startsInMs:-1,phase:'lobby',players:N.slice(0,n).map((name,k)=>({slot:k,name,loadout:{char:[3,0,5,6,1,4,2,7][k],kart:k%4,paint:0},ready:k<n-1||n===8,isMe:k===i,isHost:k===0,ping:18+k*7}))})});
+TD.race=async()=>{const L=[{char:3,kart:2,paint:0},{char:0,kart:0,paint:0}];TD.w().forEach((w,i)=>{const o=w.orbita;o.host.loadout=L[i];o.host.playerName=N[i];w.TR.seed(77);o.host.startSolo({track:3,mode:'quick',difficulty:i})});for(;;){await new Promise(r=>setTimeout(r,200));if(TD.w().every(w=>w.orbita.scene==='race'))break}for(const w of TD.w()){w.orbita.race.demo=true;await w.TR.skip("r.phase==='race'&&k.s>330&&k.s<700",40)}const u=F[1].contentDocument.getElementById('ui');u.classList.add('is-touch','by-ptr')};
+TD.start=S=>{TD.S=S;TD.t=0;TD.n=-1;[t0,t1,t2].forEach((e,i)=>e.textContent=S.txt[i]||'')};
+TD.frame=fps=>{const S=TD.S,d=1/fps,t=TD.t;if(S.lobby){const n=Math.min(8,1+Math.floor(t/.2));if(n!==TD.n){TD.n=n;TD.lobby(n)}}for(const w of TD.w())w.orbita.frame(d)
+ bg.style.transform='skewX(-11.3deg) translateX('+(-((TD.T0||0)+t)*.5%5.2)+'rem)';const a=S.entra?out(t/.45):1,b=S.entra?out((t-.12)/.45):1;document.querySelector('.lap-w').style.transform='translateX('+(-(1-a)*15+t*.04)+'rem) rotate(-1.2deg)';document.querySelector('.mov').style.transform='translateX('+((1-b)*12-t*.05)+'rem) rotate(2.2deg)';[t0,t1,t2].forEach((e,i)=>e.style.transform='translateX('+((1-out((t-.12*i-.05)/.4))*9)+'rem)');TD.t+=d};
+</script>`

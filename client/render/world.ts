@@ -52,7 +52,7 @@ export class WorldView {
     }
     if (!box.isEmpty()) { box.min.y = Math.max(box.min.y, -30); e.worldBox.copy(box) }
     this.instances(w.meta.inst ?? {}, protos, mats)
-    if (w.meta.crowd?.length) this.crowd(w.meta.crowd)
+    if (w.meta.crowd?.length) { if (e.q.tier) this.gente(w.meta.crowd); else this.crowd(w.meta.crowd) }
     if (w.meta.flags?.length) this.flags(w.meta.flags)
     if (w.meta.hoops?.length) this.hoops(w.meta.hoops)
     th.extra?.(e, this, w); e.scene.add(this.group)
@@ -120,6 +120,40 @@ export class WorldView {
     }
   }
   private crowds: { g: THREE.BufferGeometry; c: THREE.Vector3; r: number; n: number; t: number }[] = []
+  /** Público de gama media y alta: tres mallas (123, 48 y 4 triángulos) y cada persona elige la suya por distancia; el cambio se funde por tramado */
+  private gn: { A: Float32Array; n: number; R: number[]; g: THREE.InstancedBufferGeometry[]; ip: THREE.InstancedBufferAttribute[]; m: THREE.Mesh[]; tick: number; last: THREE.Vector3 } | null = null
+  private gente(a: number[]) {
+    const tier = this.e.q.tier, dens = this.e.q.crowd, geos = [0, 1, 2].map(lv => {
+      const pos: number[] = [], nor: number[] = [], bd: number[] = [], idx: number[] = []
+      // barrido de anillos elípticos alrededor de Y; radio 0 = punta. k = pieza, y = parámetro, s = lado
+      const loft = (cx: number, cz: number, seg: number, R: [number, number, number][], k: number, pr: number, s: number, ph = 0) => { const o = pos.length / 3; R.forEach(([y, rx, rz], i) => { const p = R[Math.max(0, i - 1)], q = R[Math.min(R.length - 1, i + 1)], sl = Math.atan2(p[1] - q[1], q[0] - p[0]); for (let j = 0; j < seg; j++) { const t = ph + j / seg * Math.PI * 2, c = Math.cos(t), z = Math.sin(t); pos.push(cx + c * rx, y, cz + z * rz); const pt = rx < 1e-3 ? 0 : Math.cos(sl), nx = c * pt * rz, nz = z * pt * rx, ny = rx < 1e-3 ? Math.sign(sl) : Math.sin(sl) * Math.max(rx, rz), l = Math.hypot(nx, ny, nz) || 1; nor.push(nx / l, ny / l, nz / l); bd.push(k, pr, s) } }); for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < seg; j++) { const a0 = o + i * seg + j, b0 = o + i * seg + (j + 1) % seg, c0 = a0 + seg, d0 = b0 + seg; if (R[i][1] > 1e-3) idx.push(a0, c0, b0); if (R[i + 1][1] > 1e-3) idx.push(b0, c0, d0) } }
+      const quad = (P: number[][], n: number[], k: number, pr: number, s: number) => { const o = pos.length / 3; for (const p of P) { pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); bd.push(k, pr, s) } idx.push(o, o + 1, o + 2, o, o + 2, o + 3) }
+      if (lv === 0) {
+        loft(0, 0, 6, [[0, .16, .135], [.25, .185, .15]], 0, 0, 0); loft(0, 0, 6, [[.24, .19, .152], [.52, .222, .145], [.655, .165, .11], [.76, 0, 0]], 0, 1, 0)
+        loft(0, .01, 7, [[.695, .085, .085], [.825, .158, .155], [.945, .122, .122], [1, 0, 0]], 2, 0, 0, Math.PI / 2 - Math.PI / 7)
+        for (const s of [-1, 1]) { loft(s * .2, 0, 3, [[.375, .05, .05], [.64, .066, .066]], 1, 0, s, .5); loft(s * .2, 0, 3, [[.2, .04, .04], [.385, .05, .05]], 1, 1, s, .5); loft(s * .2, 0, 3, [[.095, 0, 0], [.135, .06, .055], [.21, .044, .044]], 1, 2, s, .5); loft(s * .075, 0, 2, [[.95, .024, .01], [1.17, 0, 0]], 3, 0, s) }
+      } else if (lv === 1) {
+        loft(0, 0, 4, [[0, .19, .16], [.25, .215, .175]], 0, 0, 0, Math.PI / 4); loft(0, 0, 4, [[.24, .22, .18], [.57, .25, .165], [.74, 0, 0]], 0, 1, 0, Math.PI / 4)
+        loft(0, .01, 5, [[.69, 0, 0], [.79, .15, .15], [.93, .14, .14], [1, 0, 0]], 2, 0, 0, Math.PI / 2 - Math.PI / 5)
+        for (const s of [-1, 1]) { const x = s * .2, w = .058; quad([[x - w, .37, 0], [x + w, .37, 0], [x + w, .64, 0], [x - w, .64, 0]], [0, .3, .95], 1, 0, s); quad([[x - w, .11, 0], [x + w, .11, 0], [x + w, .39, 0], [x - w, .39, 0]], [0, .3, .95], 1, 2, s) }
+      } else { // lejos: tronco y cabeza planos que miran a la cámara (6 píxeles de alto)
+        quad([[-.21, 0, 0], [.21, 0, 0], [.2, .69, 0], [-.2, .69, 0]], [0, .25, .97], 0, 1, 0); quad([[-.125, .69, .01], [.125, .69, .01], [.13, 1, .01], [-.13, 1, .01]], [0, .25, .97], 2, 1, 0)
+      }
+      const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aBody', new THREE.Float32BufferAttribute(bd, 3)); g.setIndex(idx); return g
+    })
+    // algunos asientos vacíos: sueltos y en huecos
+    const hs = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }, L: number[] = []; for (let i = 0; i < a.length; i += 4) { if ((i / 4 * 0.618034 % 1) > dens) continue; const u = hs(a[i], a[i + 2]), b = hs(Math.floor(a[i] / 2.4), Math.floor(a[i + 2] / 2.4)); if (u < .04 || (b < .05 && u < .75)) continue; L.push(a[i], a[i + 1], a[i + 2], a[i + 3]) }
+    const A = new Float32Array(L), n = A.length / 4, R = [[0, 0], [15, 40], [25, 62], [34, 85]][tier], pal = ['#F0432A', '#FFB01F', '#12A7A0', '#F7E8CC', '#2B4BD8', '#FF7DA8', '#F4F1EA', '#5B3A8E'].map(lin), bs = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < n; i++) bs.expandByPoint(v.fromArray(A, i * 4)); const sp = bs.getBoundingSphere(new THREE.Sphere()); sp.radius += 2
+    const lod = [[-2, -1, R[0] * .82, R[0]], [R[0] * .82, R[0], R[1] * .85, R[1]], [R[1] * .85, R[1], 1e6, 2e6]], ip = geos.map(() => { const q = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); q.setUsage(THREE.DynamicDrawUsage); return q })
+    const m = geos.map((g, i) => { g.setAttribute('iPos', ip[i]); g.instanceCount = 0; g.boundingSphere = sp; const mat = this.e.shader(M.GENTE_V, M.GENTE_F, { uPal: { value: pal }, uCheer: this.cheer, uLod: { value: new THREE.Vector4(...lod[i]) } }, { side: i === 1 ? THREE.DoubleSide : THREE.FrontSide }), o = new THREE.Mesh(g, mat); o.name = 'publico'; o.matrixAutoUpdate = false; o.frustumCulled = false; this.group.add(o); this.disp.push(g, mat); return o })
+    this.gn = { A, n, R, g: geos, ip, m, tick: 0, last: new THREE.Vector3(1e9, 0, 0) }
+  }
+  private repartir(cam: THREE.PerspectiveCamera) {
+    const q = this.gn!, c = cam.position; if (c.distanceToSquared(q.last) < 100 && q.tick++ % 2) return; q.last.copy(c); cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const P = this.fr.planes, { A, R } = q, B = q.ip.map(x => x.array as Float32Array), k = [0, 0, 0], a0 = R[0] * .82 - 3, a1 = R[0] + 3, b0 = R[1] * .85 - 3, b1 = R[1] + 3
+    const pon = (l: number, i: number) => { const D = B[l], o = k[l]++ * 4; D[o] = A[i]; D[o + 1] = A[i + 1]; D[o + 2] = A[i + 2]; D[o + 3] = A[i + 3] }
+    for (let i = 0; i < A.length; i += 4) { const x = A[i], y = A[i + 1] + .6, z = A[i + 2], d = Math.hypot(x - c.x, y - c.y, z - c.z), pad = -1.4 - d * .035; let vis = true; for (let p = 0; p < 4; p++) { const h = P[p], u = h.normal; if (u.x * x + u.y * y + u.z * z + h.constant < pad) { vis = false; break } } if (!vis) continue; if (d < a1) pon(0, i); if (d > a0 && d < b1) pon(1, i); if (d > b0) pon(2, i) }
+    for (let l = 0; l < 3; l++) { q.g[l].instanceCount = k[l]; q.m[l].visible = k[l] > 0; if (k[l]) { q.ip[l].clearUpdateRanges(); q.ip[l].addUpdateRange(0, k[l] * 4); q.ip[l].needsUpdate = true } }
+  }
   private flags(f: any[][]) {
     const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1, 12, 4) as any); (g.attributes.uv as THREE.BufferAttribute); const n = f.length, ip = new Float32Array(n * 4), ic = new Float32Array(n * 3)
     f.forEach((x, i) => { ip.set([x[0], x[1], x[2], 1], i * 4); const c = x[3] as string; ic.set([parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255], i * 3) })
@@ -135,7 +169,7 @@ export class WorldView {
     for (const i of this.insts) i.m.visible = i.c.distanceTo(cam) - i.r < i.far
     this.cull(this.e.cam, this.e.shadowFocus)
     const D = [45, 60, 85, 130][this.e.q.tier]; for (const [a, b] of this.pairs) { this.sp.copy(a.geometry.boundingSphere!).applyMatrix4(a.matrixWorld); const far = this.sp.center.distanceTo(cam) - this.sp.radius > D; a.visible = !far; b.visible = far }
-    for (const k of this.crowds) { const far = k.c.distanceTo(cam) - k.r > 30; if (far) k.g.setDrawRange(k.n, k.t - k.n); else k.g.setDrawRange(0, k.n) }
+    if (this.gn) this.repartir(this.e.cam); for (const k of this.crowds) { const far = k.c.distanceTo(cam) - k.r > 30; if (far) k.g.setDrawRange(k.n, k.t - k.n); else k.g.setDrawRange(0, k.n) }
     for (let i = 0; i < this.rings.length; i++) this.rings[i].rotateZ(dt * (i % 2 ? 0.35 : -0.35))
     this.sky.update(dt); for (const f of this.update2) f(this.e.time, dt, cam)
   }

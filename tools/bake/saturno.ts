@@ -39,6 +39,8 @@ log('campo'); const F = field(tr, {
 })
 // zona de tribuna: explanada llana
 const sMeta0 = Z('meta').find(z => z.s1 - z.s0 > 120)!.s0, metaLen = tr.length - sMeta0 + z1('curva1').s0
+// donde se aterriza tras cada vacío: punto del canto, avance y derecha en planta
+const llegadas = [gapA, gapB].map(gp => { const s = gp.s1 + .03, p = at(tr, s, 0, 0), m = frameAt(tr, s, 0, 0, 'fwd'), l = Math.hypot(m[2], m[10]), k = tr.idx(s + .5); return { s, p, f: [m[2] / l, m[10] / l], r: [-m[10] / l, m[2] / l], w: Math.max(tr.limL(k), tr.limR(k)), L: tr.limL(k), R: tr.limR(k) } })
 const Hf = new Float32Array(F.H.length)
 for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) {
   const q = i + j * F.nx, x = F.x0 + i * F.c, z = F.z0 + j * F.c; let h = F.H[q]; const d = F.D[q], s = F.S[q]
@@ -47,6 +49,7 @@ for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) {
   const l = lakeSd(x, z); const depth = WY - 4.2, shore = ss(9, -7, l); const keep = 1 - ss(0.2, 3.5, d)       // no subir al firme
   h = lerp(h, Math.min(h, depth + 0.4 * pn(x * 0.1, 2, z * 0.1)), shore)
   if (l > 0 && l < 26) h = Math.min(h, lerp(WY + 0.5, h, ss(0, 26, l)) + keep * 0)
+  for (const e of llegadas) { const a = -((x - e.p[0]) * e.f[0] + (z - e.p[2]) * e.f[1]), b = Math.abs((x - e.p[0]) * e.r[0] + (z - e.p[2]) * e.r[1]); if (a > -3 && a < 26 && b < e.w + 12) h = Math.min(h, lerp(h, e.p[1] - 7.2 - a * .22 + fbm(x * .16, 8, z * .16, 2) * .9, ss(-1, 1.6, a) * ss(e.w + 10, e.w + 2, b))) }
   Hf[q] = h
 }
 const H = (x: number, z: number) => sample(F, Hf, x, z)
@@ -58,20 +61,64 @@ const paint = (p: V3, n: V3) => {
   const [x, y, z] = p, h = H(x, z), dep = h - y, d = sample(F, F.D, x, z), l = lakeSd(x, z)
   const v = fbm(x * 0.05, 7, z * 0.05, 3), v2 = pn(x * 0.21, 3, z * 0.21)
   let g = mixc(GR[0], GR[1], cl(0.5 + v * 1.3)); g = mixc(g, GR[2], cl(v2 * 0.9 + v * 0.7)); g = mixc(g, GR[2], cl(fbm(x * 0.018, 21, z * 0.018, 3) * 1.5)); g = mixc(g, GR[3], cl(-v * 1.6 - 0.1))
-  const sand = ss(5.5, 1.2, l + v2 * 2) ; g = mixc(g, SAND, sand); const dirt = ss(3.2, 0.6, d + v2 * 1.6) * (1 - sand); g = mixc(g, DIRT, dirt * 0.75)
+  const sand = ss(5.5, 1.2, l + v2 * 2) ; g = mixc(g, SAND, sand); const corte = ss(17, 7, canyon(x, z)), dirt = ss(3.2, 0.6, d + v2 * 1.6) * (1 - sand) * (1 - corte); g = mixc(g, DIRT, dirt * 0.75); let pie = 0; for (const e of llegadas) { const o = -((x - e.p[0]) * e.f[0] + (z - e.p[2]) * e.f[1]), b = Math.abs((x - e.p[0]) * e.r[0] + (z - e.p[2]) * e.r[1]); pie = Math.max(pie, ss(-1, .5, o) * ss(15, 7, o + v2 * 4) * ss(e.w + 7, e.w + 3, b + v2 * 3)) } g = mixc(g, mixc(DIRT, ST[1], cl(.5 + v)), pie * .85)
   const u = y / 3.4 + pn(x * 0.02, y * 0.03, z * 0.02) * 1.4 + pn(x * 0.13, y * 0.1, z * 0.13) * 0.16, k = Math.floor(u), hs = (q: number) => { const s = Math.sin(q * 91.7) * 4371.3; return Math.floor((s - Math.floor(s)) * 5) }
   let r = mixc(ST[hs(k)], ST[hs(k + 1)], ss(0.82, 0.98, u - k)); r = mixc(r, ST[5], cl(vor(x * 0.085, y * 0.05, z * 0.085)[2] * 0.35)); r = mixc(r, UN, ss(16, 52, dep) * 0.85)
-  const top = ss(0.52, 0.72, n[1] + pn(x * .4, y * .4, z * .4) * 0.1) * ss(3.2, 1.2, dep), lip = ss(0.2, 0.75, n[1]) * ss(9, 3, dep) * 0.35
+  const top = ss(0.52 + corte * .16, 0.72 + corte * .14, n[1] + pn(x * .4, y * .4, z * .4) * 0.1) * ss(3.2, 1.2, dep), lip = ss(0.2, 0.75, n[1]) * ss(9, 3, dep) * 0.35
   const c = mixc(mixc(r, g, lip), g, top)
-  return { c, ro: lerp(0.78, 0.72, top), me: 0, em: 0, det: top > 0.5 ? (sand > 0.5 || dirt > 0.55 ? DET.SAND : DET.GRASS) : DET.ROCK }
+  return { c, ro: lerp(0.78, 0.72, top), me: 0, em: 0, det: top > 0.5 ? (sand > 0.5 || dirt > 0.55 || pie > .5 ? DET.SAND : DET.GRASS) : DET.ROCK }
 }
 log('isla SDF'); let isl = island(F, { cell: quick ? 3.4 : 2.1, yLo: -78, yHi: 34, mask, H, thick: (x, z, ind) => 6 + 40 * (1 - Math.exp(-Math.max(0, ind) / 34)) * (0.72 + 0.6 * fbm(x * 0.022, 2, z * 0.022, 4)) + Math.max(0, fbm(x * 0.07, 8, z * 0.07, 2)) * 16 * ss(6, 30, ind), strata: 3.4, ledge: 3.6, paint })
 log('isla tris ' + isl.idx.length / 3); isl = simplify(isl, quick ? 0.5 : 0.3, 0.004, { colW: 0.35, nW: 0.45 }); log('simplif. ' + isl.idx.length / 3)
 
 // ---------- calzada ----------
-const st: RoadStyle = { slab: CONC('#D8CCB6'), under: PANEL('#5B6A7E', 0.5), wall: P('#F3EEE4', 0.5), wallTop: P(C.red, 0.4), stripe: P(C.teal, 0.42), wallH: 0.98, thick: 1.5, rib: METAL('#8C97A6') }
+const st: RoadStyle = { slab: CONC('#D8CCB6'), under: PANEL('#5B6A7E', 0.5), wall: P('#D6CFC2', 0.55), wallTop: P(C.red, 0.4), stripe: P(C.teal, 0.42), wallH: 0.98, thick: 1.5, rib: METAL('#8C97A6') }
 const rd = buildRoad(tr, st), g = rd.solid, dec = new Decals()
+const rz = new G(); rz.crease = .3   // juntas y roces del muro: pieza aparte que solo se ve de cerca
 const crowd: number[] = []            // x,y,z,yaw
+// ---------- muros usados: suciedad abajo, juntas, roces de goma y desconchones ----------
+{ const base = st.wall.c, sucio = hex('#8E7D6B'), tono = (s: number, h: number): V3 => { const p = Math.floor((s + 4.6) / 9.2), v = .95 + .07 * Math.abs(Math.sin(p * 12.9)), k = cl(.62 * ss(.95, .2, h) + .3 * fbm(s * .35, h * 2, 3, 2)); return mixc([base[0] * v, base[1] * v, base[2] * v], sucio, k * .62) }
+  const iw = base.map(v => v.toFixed(5)).join(); for (let i = 0; i < g.c.length; i += 4) { if (g.c[i].toFixed(5) + ',' + g.c[i + 1].toFixed(5) + ',' + g.c[i + 2].toFixed(5) !== iw) continue; const v = i / 4 * 3, x = g.p[v], y = g.p[v + 1], z = g.p[v + 2], s0 = Math.round(F.S[Math.round((x - F.x0) / F.c) + Math.round((z - F.z0) / F.c) * F.nx] / tr.ds); let b = 1e9, bk = 0; for (let j = -8; j <= 8; j++) { const k = ((s0 + j) % tr.n + tr.n) % tr.n, d = (tr.P[k * 3] - x) ** 2 + (tr.P[k * 3 + 2] - z) ** 2; if (d < b) { b = d; bk = k } } const q = at(tr, bk * tr.ds, 0, 0), m = frameAt(tr, bk * tr.ds), h = (x - q[0]) * m[1] + (y - q[1]) * m[5] + (z - q[2]) * m[9], c = tono(bk * tr.ds, h); g.c[i] = c[0]; g.c[i + 1] = c[1]; g.c[i + 2] = c[2] }
+  // punto de la cara interior: la cara va de (0,10; 0,26) a (0,13; 0,90)
+  const cara = (s: number, sd: number, h: number, o: number): V3 => { const k = tr.idx(s), l = sd < 0 ? -tr.limL(k) : tr.limR(k); return at(tr, s, l + sd * (.1 + (h - .26) * .047 - o), h) }, Rm = rng(91)
+  const tira = (s0: number, s1: number, sd: number, h0: number, h1: number, o: number, n: number, col: (t: number, up: number) => V3, ap = 0) => { for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, sa = lerp(s0, s1, a), sb = lerp(s0, s1, b), hh = (t: number, u: number) => lerp((h0 + h1) / 2, u ? h1 : h0, 1 - ap * Math.abs(t * 2 - 1)); const A = cara(sa, sd, hh(a, 0), o), B = cara(sb, sd, hh(b, 0), o), C2 = cara(sb, sd, hh(b, 1), o), D = cara(sa, sd, hh(a, 1), o); if (sd > 0) rz.quad(A, D, C2, B, [col(a, 0), col(a, 1), col(b, 1), col(b, 0)]); else rz.quad(A, B, C2, D, [col(a, 0), col(b, 0), col(b, 1), col(a, 1)]) } }
+  let id = 0
+  for (let s = 0; s < tr.length - 9; s += 9.2, id++) for (const sd of [-1, 1]) {
+    const ok = (q: number) => { const k = tr.idx(q); return tr.solid[k] && !(sd < 0 ? tr.EL : tr.ER)[k] }, c = s + 4.6; if (!ok(c - 1.6) || !ok(c + 1.6)) continue
+    rz.set(mt('#4A4038', .85, 0, 0, DET.CONCRETE)); tira(c - .035, c + .035, sd, .275, .885, .012, 1, () => hex('#4A4038'))
+    if (((id * 7 + sd) % 5 + 5) % 5 === 0 && ok(s - 1) && ok(s + 1)) tira(s - .03, s + .03, sd, .275, .885, .012, 1, () => hex('#4A4038'))
+    rz.set(mt('#8E7D6B', .7, 0, 0, DET.CONCRETE)); if (Rm() < .7) { const w = .1 + Rm() * .16, h1 = .5 + Rm() * .3; tira(c - w - .05, c + w, sd, .265, h1, .005, 4, (t, u) => mixc(tono(c, u ? h1 : .3), hex('#5E5046'), (u ? .1 : .6) * Math.sin(Math.PI * t))) }
+    // goma y pintura de otros coches: más donde se roza, por fuera de la curva
+    const kk = tr.K[tr.idx(c)], fuera = kk * sd < -.002 ? 1 : 0, nr = Rm() < .5 + fuera * .4 ? 1 + Math.floor(Rm() * 3) : 0
+    for (let q = 0; q < nr; q++) { const m = c + (Rm() - .5) * 1.5, L2 = .7 + Rm() * 1.1, h = .34 + Rm() * .4, gr = .035 + Rm() * .075, cc = hex(Rm() < .72 ? '#2E2A2C' : ['#C23A26', '#1F8E88', '#D99424'][Math.floor(Rm() * 3)]), f = .7 + Rm() * .3; if (!ok(m - L2) || !ok(m + L2)) continue; rz.set(mt('#2E2A2C', .7, 0, 0, DET.PAINT)); tira(m - L2, m + L2, sd, h - gr, h + gr, .007 + q * .003, 5, (t, u) => mixc(tono(lerp(m - L2, m + L2, t), h), cc, f * Math.sin(Math.PI * t) ** .8 * (u ? .75 : 1)), .75) }
+  } }
+// ---------- cabezal de la losa de llegada: canto de hormigón, franja de peligro y muro de contención ----------
+for (const e of llegadas) {
+  const { s, L, R: Rr } = e, cr0 = g.crease; g.crease = .5; const bx = -e.f[0], bz = -e.f[1]
+  // (lateral, metros bajo la calzada, metros hacia el vacío)
+  const pt = (l: number, d: number, o: number): V3 => { const p = at(tr, s, l, 0); return [p[0] + bx * o, p[1] - d, p[2] + bz * o] }
+  const q4 = (a: V3, b: V3, c: V3, d: V3, col?: [V3, V3, V3, V3]) => g.quad(a, b, c, d, col)
+  // bloque entre dos laterales; o0/o1 = vuelo arriba y abajo; canto achaflanado
+  const blk = (a: number, b: number, d0: number, d1: number, o0: number, o1 = o0, bv = .08, tr0 = -.6, nu = 1, nv = 1) => { const v = Math.min(bv, (d1 - d0) * .3); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const la = lerp(a, b, i / nu), lb = lerp(a, b, (i + 1) / nu), t0 = j / nv, t1 = (j + 1) / nv, D = (t: number) => lerp(d1 - v, d0 + v, t), O = (t: number) => lerp(o1, o0, t); q4(pt(la, D(t0), O(t0)), pt(lb, D(t0), O(t0)), pt(lb, D(t1), O(t1)), pt(la, D(t1), O(t1))) } q4(pt(a, d0 + v, o0), pt(b, d0 + v, o0), pt(b, d0, o0 - v), pt(a, d0, o0 - v)); q4(pt(a, d0, o0 - v), pt(b, d0, o0 - v), pt(b, d0, tr0), pt(a, d0, tr0)); q4(pt(a, d1, o1 - v), pt(b, d1, o1 - v), pt(b, d1 - v, o1), pt(a, d1 - v, o1)); q4(pt(a, d1, tr0), pt(b, d1, tr0), pt(b, d1, o1 - v), pt(a, d1, o1 - v)); q4(pt(a, d1, tr0), pt(a, d1, o1), pt(a, d0, o0 - v), pt(a, d0, tr0)); q4(pt(b, d1, o1), pt(b, d1, tr0), pt(b, d0, tr0), pt(b, d0, o0 - v)) }
+  const x0 = -L - .45, x1 = Rr + .45, N = Math.round((x1 - x0) / 3.1), pie = 9.6
+  const suelo = (l: number) => { const p = pt(l, 0, 1.9); return cl(p[1] - H(p[0], p[2]), 2.6, 8.4) }
+  // viga de coronación con franja negra y amarilla en relieve
+  g.set(CONC('#B4A996')); for (let i = 0; i < N; i++) { const a = lerp(x0, x1, i / N) + (i ? .025 : 0), b = lerp(x0, x1, (i + 1) / N) - (i < N - 1 ? .025 : 0); blk(a, b, .06, 1.62, 1.15, 1.15, .13, 0) }
+  { const w = .82, m = Math.round((x1 - x0 - .3) / w), W = (x1 - x0 - .3) / m; for (let i = -1; i <= m; i++) { const a = x0 + .15 + i * W, inc = .62, am = i & 1, cc = am ? '#F6A81A' : '#211E26'; g.set(P(cc, .5)); const lo = (v: number) => cl(v, x0 + .15, x1 - .15), T0 = lo(a + inc), T1 = lo(a + W + inc), B0 = lo(a), B1 = lo(a + W); if (T1 - T0 < .01 && B1 - B0 < .01) continue; const k = am ? .9 : 1.2, c = hex(cc), d: V3 = [c[0] * .8 * k, c[1] * .74 * k, c[2] * .7 * k]; q4(pt(B0, 1.2, 1.18), pt(B1, 1.2, 1.18), pt(T1, .42, 1.18), pt(T0, .42, 1.18), [d, d, c, c]) } }
+  // franja pintada en la calzada, que es lo que se ve desde el aire
+  { const m = Math.round((L + Rr) / 1.15), W = (L + Rr) / m; for (let i = -1; i <= m; i++) for (let j = 0; j < 2; j++) { const am = i & 1, inc = 1.1, a = -L + i * W, u0 = j / 2, u1 = (j + 1) / 2, lo = (v: number) => cl(v, -L + .05, Rr - .05), sp = (u: number) => s + .06 + u * 1.5; g.set(mt(am ? '#F2A21A' : '#26222B', .55, 0, 0, DET.PAINT)); const A = lo(a + inc * u0), B = lo(a + W + inc * u0), C2 = lo(a + W + inc * u1), D = lo(a + inc * u1); if (B - A < .01 && C2 - D < .01) continue; g.quad(at(tr, sp(u0), A, .03), at(tr, sp(u0), B, .03), at(tr, sp(u1), C2, .03), at(tr, sp(u1), D, .03)) } }
+  // ménsulas, paños y contrafuertes en talud
+  for (let i = 0; i < N * 2; i++) { const c = lerp(x0, x1, (i + .5) / (N * 2)); g.set(CONC('#BFB39F')); blk(c - .2, c + .2, 1.62, 2.12, 1.0, .72, .05) }
+  for (let i = 0; i < N; i++) { const a = lerp(x0, x1, i / N), b = lerp(x0, x1, (i + 1) / N); for (let j = 0; j < 3; j++) { const d0 = 1.62 + j * 2.6, d1 = d0 + 2.6; g.set(CONC((i + j) % 3 ? '#C2B49D' : '#B5A58D')); const o = .5 + j * .2; blk(a + .03, b - .03, d0 + .03, d1 - .03, o, o + .18, .05, -.6, 4, 3) } g.set(mt('#3A322E', .9, 0, 0, DET.CONCRETE)); q4(pt(a, pie, .46), pt(b, pie, .46), pt(b, 1.6, .42), pt(a, 1.6, .42))
+    g.set(mt('#2B2624', .9, 0, 0, DET.CONCRETE)); const c = (a + b) / 2; if (i % 2) { const n2 = 8; for (let k = 0; k < n2; k++) { const a0 = k / n2 * 6.283, a1 = (k + 1) / n2 * 6.283; g.tri(pt(c, 3.7, .77), pt(c + Math.cos(a0) * .2, 3.7 - Math.sin(a0) * .2, .79), pt(c + Math.cos(a1) * .2, 3.7 - Math.sin(a1) * .2, .79)) } } }
+  for (let i = 0; i <= N; i++) { const c = lerp(x0, x1, i / N) + (i === 0 ? .4 : i === N ? -.4 : 0); g.set(CONC('#BEB29D')); const sl = suelo(c); blk(c - .38, c + .38, 1.62, sl + 1.4, 1.08, 1.08 + (sl - .2) * .16, .09, -.6, 1, 3); g.set(P(C.red, .5)); blk(c - .4, c + .4, 2.3, 2.62, 1.24, 1.32, .03) }
+  for (let i = 0; i < N; i++) { const a = lerp(x0, x1, i / N), b = lerp(x0, x1, (i + 1) / N), sl = Math.min(suelo(a), suelo(b), suelo((a + b) / 2)); g.set(CONC('#A99B86')); blk(a + .36, b - .36, sl - .5, sl + 2.4, 1.5, 1.7, .1) }
+  // aletas laterales que sujetan la ladera, y pilones de balizamiento
+  for (const sd of [-1, 1]) { const e0 = sd < 0 ? x0 : x1; for (let j = 0; j < 3; j++) { const a = e0 + sd * (.02 + j * 2.1), b = a + sd * 2.06; g.set(CONC(j % 2 ? '#C2B49D' : '#CDC0AB')); blk(Math.min(a, b), Math.max(a, b), .75 + j * 1.15, pie, .7 - j * .1, 1.25 - j * .1, .1, -1.6) }
+    const c = e0 + sd * .5; g.set(P(C.cream, .5)); blk(c - .5, c + .5, -1.5, .7, .95, .95, .1, -.35); g.set(P(C.red, .45)); for (const d of [-1.2, -.35]) blk(c - .52, c + .52, d, d + .42, .97, .97, .03, -.37); g.set(METAL('#8C97A6')); blk(c - .4, c + .4, -1.72, -1.5, .8, .8, .04, -.2); g.set(GLOW('#FFC04A', .95)); g.at(T(...pt(c, -1.95, .3)), () => g.sphere(.27, .27, .27, 12, 8)) }
+  g.set(GLOW('#FFD98A', .8)); for (let i = 0; i < N; i++) { const c = lerp(x0, x1, (i + .5) / N); blk(c - .42, c + .42, 1.32, 1.48, 1.2, 1.2, .03, 1.1) }
+  g.crease = cr0
+}
 const c1 = z1('curva1'), c3 = z1('curva3')
 const fence = buildFence(tr, g, [{ s0: c1.s0 - 20, s1: c1.s1 - 6, side: 1 }, { s0: c3.s0 + 8, s1: c3.s1, side: 1 }, { s0: sMeta0 + 4, s1: tr.length + z1('curva1').s0 - 22, side: 1 }], 3.6)
 { const wd: { s: number; side: number; id: number; len: number }[] = []; let id = 0; for (let s = 0; s < tr.length; s += 9.2) { const k = tr.idx(s), k2 = tr.idx(s + 7); if (!tr.solid[k] || !tr.solid[k2] || !tr.solid[tr.idx(s - 7)] || tr.EL[k] || inZ(k, 'rampa') || inZ(k, 'rampa2')) continue; for (const side of [-1, 1]) if ((id * 7 + side) % 5 !== 0) wd.push({ s, side, id: (id * 5 + (side > 0 ? 3 : 0)) % 12, len: 6.6 }); id++ } dec.merge(wallDecals(tr, wd)) }
@@ -151,6 +198,9 @@ tryN(5200, (x, z) => { if (lakeSd(x, z) < 1 || !free(x, z, 1.4)) return; if (!sp
 tryN(3600, (x, z) => { const m = mask(x, z); if (sample(F, F.D, x, z) < 2.4 || m > -2 || !free(x, z, 1.8)) return; if (m < -14 && R() < 0.78) return; if (!space(x, z, 1.2)) return; put('rock' + Math.floor(R() * 3), x, H(x, z) - 0.3, z, R() * 6.28, 0.5 + R() * R() * 2.2, 0.9 + R() * 0.2) })
 tryN(quick ? 20000 : 90000, (x, z) => { const d = sample(F, F.D, x, z); if (d < 0.5 || d > 26 || lakeSd(x, z) < 3 || mask(x, z) > -2) return; if (R() > 1.15 - d / 26) return; if (fbm(x * .07, 3, z * .07, 2) < -0.18) return; const e = 0.8, gx = H(x + e, z) - H(x - e, z), gz = H(x, z + e) - H(x, z - e); if (Math.hypot(gx, gz) > 1.5) return; put(R() < 0.07 ? 'flower' : 'tuft', x, H(x, z) - 0.05, z, R() * 6.28, 0.75 + R() * 0.8, 0.8 + R() * 0.4) })
 
+// peñas al pie de los muros de llegada
+for (const e of llegadas) for (let i = 0; i < 12; i++) { const l = (i / 11 - .5) * 2 * (e.w + 3), a = 4 + R() * 3.4, x = e.p[0] - e.f[0] * a + e.r[0] * l, z = e.p[2] - e.f[1] * a + e.r[1] * l; if (mask(x, z) > -2.5) continue; put(R() < .3 ? 'bush0' : 'rock' + i % 3, x, H(x, z) - .35, z, R() * 6.28, .6 + R() * .9, .9 + R() * .2) }
+
 // ---------- islotes lejanos y dirigible ----------
 log('islotes'); const far: Mesh[] = []
 { const cx = F.x0 + F.nx * F.c / 2, cz = F.z0 + F.nz * F.c / 2, ex = F.nx * F.c / 2, ez = F.nz * F.c / 2
@@ -174,12 +224,12 @@ const zepM = zep.mesh(); bakeAO([zepM], [zepM], { rays: 16, dist: 3 })
 const protos: Part[] = [], pushP = (n: string, m: Mesh, mat: string) => protos.push({ name: 'proto:' + n, mesh: m, mat, unit: true })
 const leafFix = (l: G) => { const m = l.mesh(); return m }
 type Tr = { wood: G; leaf: G }
-const tree = (n: string, ...lods: [Tr, number][]) => lods.forEach(([t, k], i) => { const w = t.wood.mesh(), l = leafMesh(t.leaf), L = i || ''; bakeAO([w, l], [w, l], { rays: 24, dist: 2.4, pow: 0.8 }); pushP(n + ':wood' + L, k < 1 ? simplify(w, k, 0.25) : w, 'inst'); pushP(n + ':leaf' + L, l, 'leaf') })
+const tree = (n: string, ...lods: [Tr, number][]) => lods.forEach(([t, k], i) => { const w = t.wood.mesh(), l = leafMesh(t.leaf), L = i || ''; bakeAO([w, l], [w, l], { rays: 24, dist: 2.4, pow: 0.8 }); pushP(n + ':wood' + L, k < 1 ? simplify(w, k, 0.25) : w, 'inst'); pushP(n + ':leaf' + L, l, n.startsWith('palm') ? 'palma' : 'leaf') })
 function leafMesh(l: G): Mesh { const ln = (l as any).leafN as { t: number; n: V3 }[] | undefined; if (!ln) return leafFix(l); // normales de volumen para hojas
   const nt = l.tris, map = new Map(ln.map(q => [q.t, q.n])); const pos: number[] = [], nor: number[] = [], col: number[] = [], mat: number[] = [], idx: number[] = []; const core = new G(); core.crease = 3
   for (let t = 0; t < nt; t++) { const n = map.get(t); for (let k = 0; k < 3; k++) { const a = t * 9 + k * 3, c = (t * 3 + k) * 4; pos.push(l.p[a], l.p[a + 1], l.p[a + 2]); if (n) nor.push(...n); else { const b = t * 9, u = [l.p[b + 3] - l.p[b], l.p[b + 4] - l.p[b + 1], l.p[b + 5] - l.p[b + 2]], v = [l.p[b + 6] - l.p[b], l.p[b + 7] - l.p[b + 1], l.p[b + 8] - l.p[b + 2]], q = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], L = Math.hypot(...q) || 1; nor.push(q[0] / L, q[1] / L, q[2] / L) } col.push(...[0, 1, 2].map(i => Math.round(cl(l.c[c + i]) * 255)), 255); mat.push(Math.round(l.m[c] * 255), 0, Math.round(l.m[c + 2] * 255), l.m[c + 3]); idx.push(idx.length) } }
   return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Uint8Array(col), mat: new Uint8Array(mat), idx: new Uint32Array(idx) } }
-for (let i = 0; i < 3; i++) tree('palm' + i, [K.palm(i * 7 + 3, { h: 7.5 + i * 1.4 }), 1], [K.palm(i * 7 + 3, { h: 7.5 + i * 1.4, segs: 7 }), .4], [K.palm(i * 7 + 3, { h: 7.5 + i * 1.4, segs: 4 }), .12])
+for (let i = 0; i < 3; i++) tree('palm' + i, [K.palm(i * 7 + 3, { h: 7.5 + i * 1.4 }), 1], [K.palm(i * 7 + 3, { h: 7.5 + i * 1.4, segs: 7 }), 1], [K.palm(i * 7 + 3, { h: 7.5 + i * 1.4, segs: 4 }), 1])
 const CA: [string, string, string] = ['#1F6E4A', '#3FA24A', '#C3DB55'], CB: [string, string, string] = ['#B8402E', '#F08A2C', '#FFD35A'], CC: [string, string, string] = ['#B03A74', '#FF7DA8', '#FFD0D8']
 for (const [n, c, h, r, s] of [['treeA', CA, 6.4, 2.8, 4], ['treeB', CB, 7.2, 2.5, 9], ['treeC', CC, 5.6, 3, 15]] as [string, [string, string, string], number, number, number][]) tree(n, [K.puffy(s, { c, h, r, leaves: 460 }), 1], [K.puffy(s, { c, h, r, leaves: 230, lod: 1 }), .35], [K.puffy(s, { c, h, r, leaves: 60, lod: 2 }), .1])
 for (let i = 0; i < 2; i++) { const b = { c: i ? CB : CA, h: 0.75, r: 0.72, blobs: 4 }; tree('bush' + i, [K.puffy(20 + i, { ...b, leaves: 90 }), .5], [K.puffy(20 + i, { ...b, leaves: 50, lod: 1 }), .1], [K.puffy(20 + i, { ...b, leaves: 16, lod: 2 }), .05]) }
@@ -190,11 +240,11 @@ pushP('tuft', K.tuft(4, ['#458430', '#A9CB52'], 7, 0.62).mesh(), 'grass')
 
 // ---------- horneado ----------
 log('sólidos'); const solid = g.mesh(), ramps = rd.ramps.mesh(); log('sólidos tris ' + solid.idx.length / 3)
-const roadM = rd.road.mesh; log('AO')
+const roadM = rd.road.mesh, rzM = rz.mesh(); for (let i = 3; i < rzM.col.length; i += 4) rzM.col[i] = 215; log('AO')
 // arboles como oclusores baratos: discos
 await bakeAOP([isl, solid, ramps, roadM], [isl, solid, ramps, roadM], { rays: quick ? 16 : 40, dist: 16, pow: 1.15, bias: 0.06 }); log('AO listo')
 const parts: Part[] = [
-  ...split({ name: 'island', mesh: isl, mat: 'terrain', far: true }, 130), ...splitLod({ name: 'solid', mesh: solid, mat: 'world', far: true }, 90), { name: 'ramps', mesh: ramps, mat: 'world' },
+  ...split({ name: 'island', mesh: isl, mat: 'terrain', far: true }, 130), ...splitLod({ name: 'solid', mesh: solid, mat: 'world', far: true }, 90), { name: 'ramps', mesh: ramps, mat: 'world' }, ...split({ name: 'roces', mesh: rzM, mat: 'world' }, 70),
   ...splitX(rd.road, 130), { name: 'islotes', mesh: farM, mat: 'terrain' }, { name: 'dirigible', mesh: zepM, mat: 'world' }, rd.pads, fence, dec.part(), water, ...falls, ...protos,
 ]
 function splitX(p: Part, cell: number): Part[] { const m = p.mesh, e = p.extra!, g2 = new Map<string, number[]>(); for (let i = 0; i < m.idx.length; i += 3) { const a = m.idx[i], k = Math.floor(m.pos[a * 3] / cell) + ',' + Math.floor(m.pos[a * 3 + 2] / cell); let l = g2.get(k); if (!l) g2.set(k, l = []); l.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]) } return [...g2].map(([k, l]) => { const map = new Map<number, number>(), idx = new Uint32Array(l.map(v => { let q = map.get(v); if (q === undefined) { q = map.size; map.set(v, q) } return q })), vs = [...map.keys()], pick = (A: any, s: number, T2: any) => { const o = new T2(vs.length * s); vs.forEach((v, i) => { for (let c = 0; c < s; c++) o[i * s + c] = A[v * s + c] }); return o }; return { ...p, name: p.name + ':' + k, mesh: { pos: pick(m.pos, 3, Float32Array), nor: pick(m.nor, 3, Float32Array), col: pick(m.col, 4, Uint8Array), mat: pick(m.mat, 4, Uint8Array), idx }, extra: { ...e, data: pick(e.data, e.size, Float32Array) } } }) }

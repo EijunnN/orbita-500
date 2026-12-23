@@ -1,5 +1,35 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+# Órbita 500
 
-# light
+Carreras de karts en el espacio, en el navegador: rampas gigantes, trompos y mortales en el aire, ocho pilotos, cuatro circuitos, objetos y multijugador en línea para ocho. Se juega en <https://orbita.nomatch.dev>, en ordenador y en móvil.
 
-Created in [T3 Code](https://t3.codes).
+## Cómo se juega
+
+| | Teclado | Mando | Táctil |
+|---|---|---|---|
+| Girar | ← → / A D | stick izquierdo | volante a la izquierda |
+| Acelerar / frenar | ↑ ↓ / W S | RT / LT | automático / Freno |
+| Saltar y derrapar; en el aire, pirueta | Espacio o Mayús | A | botón rojo |
+| Objeto / lanzarlo atrás | E o Intro / Q | X / B | botón redondo |
+| Pausa | Esc | Start | ❚❚ |
+
+Mantén el derrape para cargar uno de tres turbos. En un salto, cada pulsación encadena un giro y al caer te lo pagan en turbo; si aterrizas a medio giro, vale un nivel menos.
+
+## Desarrollo
+
+```sh
+bun install
+bun run dev            # http://localhost:5173, sin multijugador
+bun run build          # cliente en dist/
+PORT=3000 bun server/index.ts   # servidor de verdad (sirve dist/ y /ws)
+```
+
+- `shared/` física, pistas, bots, salas y protocolo: el mismo código en cliente y servidor.
+- `client/` motor de dibujo sobre Three.js (WebGL 2), juego, interfaz y sonido.
+- `server/` servidor Bun: salas de ocho, bots de relleno y tabla de tiempos en SQLite.
+- `tools/bake/` genera la geometría de cada pista (`public/gen/*.o5`); `tools/audio/` compone y mezcla música y efectos.
+- `tools/trailer.ts` rueda y monta el tráiler dentro del propio motor (`fotos`, `previa` o `final`).
+- `tools/sim.ts <pista>` corre bots sin dibujar y dice tiempos y caídas.
+
+## Despliegue
+
+`bash tools/deploy.sh` empaqueta, compila en el servidor un ejecutable de Bun con código nativo previo y reinicia el contenedor `orbita` detrás de Caddy.
