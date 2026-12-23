@@ -9,7 +9,12 @@ import type { Mood } from './engine'
 import { s2l } from './shaders'
 
 const lin = (h: string) => { const f = (i: number) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4 }; return new THREE.Vector3(f(1), f(3), f(5)) }
-export interface Theme { mood: Mood; sky: SkyDef; road: string[]; wet: number; water: string[]; pad: string[]; macro: boolean; crowd: string[] }
+export interface Theme { mood: Mood; sky: SkyDef; road: string[]; wet: number; water: string[]; pad: string[]; macro: boolean; crowd: string[]
+  /** materiales propios de la pista, por nombre de `mat` en el .o5 (pueden sustituir a los comunes) */
+  mats?(e: Engine, v: WorldView): Record<string, THREE.Material>
+  /** añade objetos animados: v.group.add(...), v.update2.push((t, dt, cam) => ...), v.own(geo, mat) para que se liberen */
+  extra?(e: Engine, v: WorldView, w: World): void
+}
 
 export class WorldView {
   group = new THREE.Group(); sky: Sky
@@ -18,7 +23,8 @@ export class WorldView {
   private disp: { dispose(): void }[] = []
   boxes: THREE.InstancedMesh | null = null
   cheer = { value: 0 }
-  update2: ((t: number, dt: number) => void)[] = []
+  update2: ((t: number, dt: number, cam: THREE.Vector3) => void)[] = []
+  own(...d: { dispose(): void }[]) { this.disp.push(...d) }
 
   constructor(public e: Engine, w: World, public tr: Track, public th: Theme) {
     e.clearWorld(); e.setMood(th.mood); this.sky = new Sky(e, th.sky); e.skyScene.add(this.sky.group)
@@ -31,6 +37,7 @@ export class WorldView {
       fence: e.shader(M.FENCE_V, M.FENCE_F, {}, { transparent: true, depthWrite: false, side: THREE.DoubleSide }), decal: e.shader(M.DECAL_V, M.DECAL_F, { uAtlas: { value: at } }, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       pad: e.shader(M.PAD_V, M.PAD_F, { uPC: { value: th.pad.map(lin) } }, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), grass: e.shader(M.GRASS_V, M.GRASS_F, { uGR: { value: e.q.tier >= 2 ? 95 : 60 } }, { side: THREE.DoubleSide }),
     }
+    if (th.mats) Object.assign(mats, th.mats(e, this))
     for (const k in mats) this.disp.push(mats[k])
     const protos = new Map<string, { part: string; geo: THREE.BufferGeometry; mat: string }[]>(), box = new THREE.Box3()
     for (const p of w.parts) {
@@ -45,7 +52,7 @@ export class WorldView {
     if (w.meta.crowd?.length) this.crowd(w.meta.crowd)
     if (w.meta.flags?.length) this.flags(w.meta.flags)
     if (w.meta.hoops?.length) this.hoops(w.meta.hoops)
-    e.scene.add(this.group)
+    th.extra?.(e, this, w); e.scene.add(this.group)
   }
   private instances(inst: Record<string, number[]>, protos: Map<string, { part: string; geo: THREE.BufferGeometry; mat: string }[]>, mats: Record<string, THREE.Material>) {
     const C = 84, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), dens = this.e.q.foliage
@@ -92,7 +99,7 @@ export class WorldView {
   update(dt: number, cam: THREE.Vector3) {
     for (const i of this.insts) { const d = i.c.distanceTo(cam) - 42; const v = d >= i.near - 42 * 0 && d < i.far; i.m.visible = i.near > 0 ? d >= i.near : d < i.far; void v }
     for (let i = 0; i < this.rings.length; i++) this.rings[i].rotateZ(dt * (i % 2 ? 0.35 : -0.35))
-    this.sky.update(dt); for (const f of this.update2) f(this.e.time, dt)
+    this.sky.update(dt); for (const f of this.update2) f(this.e.time, dt, cam)
   }
   dispose() { this.e.scene.remove(this.group); this.e.skyScene.remove(this.sky.group); this.sky.dispose(); for (const d of this.disp) d.dispose(); for (const i of this.insts) i.m.dispose(); this.e.clearWorld() }
 }
