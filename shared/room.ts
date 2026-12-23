@@ -1,5 +1,5 @@
 // Sala de carrera: autoridad de bots, objetos, impactos, vueltas y clasificación. Sin DOM ni red: sirve al servidor y al modo en solitario.
-import { ITEM, type Input, type Loadout, CHARS } from './types'
+import { ITEM, type Input, type Loadout, CHARS, TRACKS } from './types'
 import { Track, type Frame, EDGE_OPEN } from './track'
 import { getTrack } from './tracks'
 import { type Kart, DT, addBoost, BK, collide, EV, gridSlot, hitKart, makeKart, placeKart, stepKart, statsOf } from './kart'
@@ -83,7 +83,7 @@ export class Room {
       case 'loadout': if (this.phase === 'lobby') { s.load = cleanLoad(m.load); this.lobby() } break
       case 'name': s.name = cleanName(m.name); if (this.phase === 'lobby') this.lobby(); break
       case 'ready': s.ready = !!m.r; this.lobby(); this.checkReady(); break
-      case 'track': if (i === this.hostSlot() && this.phase === 'lobby' && m.track >= 0 && m.track < 4) { this.track = m.track | 0; this.lobby() } break
+      case 'track': if (i === this.hostSlot() && this.phase === 'lobby' && m.track >= 0 && m.track < TRACKS.length) { this.track = m.track | 0; this.lobby() } break
       case 'start': if (i === this.hostSlot() && this.phase === 'lobby') this.begin(); break
       case 'loaded': s.loaded = true; break
       case 'use': this.use(s, i, !!m.back); break
@@ -142,7 +142,7 @@ export class Room {
   }
   private next() {
     this.race++
-    if (this.mode === 'gp' && this.race < this.races) { this.track = (this.track + 1) % 4; this.begin(); return }
+    if (this.mode === 'gp' && this.race < this.races) { this.track = (this.track + 1) % TRACKS.length; this.begin(); return }
     if (this.solo) return
     this.race = 0; this.phase = 'lobby'; for (const s of this.slots) { if (!s.conn) s.used = false; s.ready = false; s.brain = null }
     this.lobbyT = this.isPublic ? 20 : -1; this.lobby()

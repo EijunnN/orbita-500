@@ -1,6 +1,6 @@
 # Órbita 500
 
-Carreras de karts en el espacio, en el navegador: rampas gigantes, trompos y mortales en el aire, ocho pilotos, cuatro circuitos, objetos y multijugador en línea para ocho. Se juega en <https://orbita.nomatch.dev>, en ordenador y en móvil.
+Carreras de karts en el espacio, en el navegador: rampas gigantes, trompos y mortales en el aire, ocho pilotos, cinco circuitos, objetos y multijugador en línea para ocho. Se juega en <https://orbita.nomatch.dev>, en ordenador y en móvil.
 
 ## Cómo se juega
 

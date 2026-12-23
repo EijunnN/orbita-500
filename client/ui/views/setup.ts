@@ -98,7 +98,7 @@ export function trackView(c: Ctx): View {
       tks.forEach(e => { (e as HTMLButtonElement).disabled = gp })
       if (gp) c.flow.track = 0
       sel(c.flow.track, false); diff(c.flow.diff)
-      if (gp) { $(d, 'h2').innerHTML = '<span>Cuatro</span><span>carreras</span>'; $(d, '.tk-p').textContent = 'Puntos en cada meta. Al final, podio.' }
+      if (gp) { $(d, 'h2').innerHTML = '<span>Cinco</span><span>carreras</span>'; $(d, '.tk-p').textContent = 'Puntos en cada meta. Al final, podio.' }
     },
     nav(a) { if ((a !== 'tabL' && a !== 'tabR') || c.flow.mode === 'trial') return false; diff((c.flow.diff + (a === 'tabL' ? 2 : 1)) % 3); c.host.sfx('move'); return true },
   }

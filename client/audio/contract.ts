@@ -7,7 +7,7 @@ export type Sfx =
   | 'throw' | 'disco_bounce' | 'missile_launch' | 'missile_warn' | 'explosion' | 'plasma_drop' | 'plasma_hit'
   | 'shield_up' | 'shield_pop' | 'blackhole' | 'pulse' | 'comet_mode' | 'spinout' | 'bump' | 'wall' | 'fall' | 'respawn' | 'overtake' | 'crowd_cheer' | 'splash'
 export type Voice = 'happy' | 'hit' | 'taunt' | 'trick' | 'win' | 'lose'
-export type Music = 'menu' | 'saturno' | 'glacial' | 'fragua' | 'kuiper' | 'results' | null
+export type Music = 'menu' | 'saturno' | 'glacial' | 'fragua' | 'kuiper' | 'infinita' | 'results' | null
 
 export interface EngineVoice {
   /** Llamado cada fotograma. rpm 0..1.3, load 0..1, boost 0..1, drift 0..1 (chirrido), air 0/1; dist en metros (0 = kart propio), pan -1..1, doppler factor ~0.8..1.25 */

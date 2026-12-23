@@ -2,7 +2,7 @@
 import { getTrack } from '../shared/tracks'
 import { makeKart, placeKart, stepKart, EV, DT } from '../shared/kart'
 import { drive, newBrain } from '../shared/bot'
-const which = process.argv[2] ? [+process.argv[2]] : [0, 1, 2, 3], dbg = !!process.argv[3]
+const which = process.argv[2] ? [+process.argv[2]] : [0, 1, 2, 3, 4], dbg = !!process.argv[3]
 for (const q of which) for (const skill of [0.5, 0.95]) {
   const tr = getTrack(q), k = makeKart(0, { char: 0, kart: 0, paint: 0 }); placeKart(k, tr, 0, 0); k.locked = false
   const b = newBrain(skill, 3), inp = { steer: 0, gas: 0, brake: 0, drift: false, item: false, itemBack: false, lookBack: false, flipX: 0, flipY: 0 }

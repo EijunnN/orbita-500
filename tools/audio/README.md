@@ -5,7 +5,7 @@ Todo es síntesis propia; no hay muestras de terceros.
 | Orden | Qué hace |
 |--|--|
 | `bun tools/audio/build.ts` | Regenera todo (≈40 s): WAV en `.cache/`, AAC en `public/audio/`, `client/audio/manifest.ts` |
-| `bun tools/audio/build.ts kuiper sfx` | Solo esas piezas (`menu saturno glacial fragua kuiper results sfx voices amb`) |
+| `bun tools/audio/build.ts kuiper sfx` | Solo esas piezas (`menu saturno glacial fragua kuiper infinita results sfx voices amb`) |
 | `bun tools/audio/preview.ts` | Página en http://localhost:5177 para escucharlo todo, motores incluidos |
 | `bun tools/audio/check.ts` | Prueba en Chrome headless: carga, señal, errores (`--noworklet`, `--offline`) |
 | `bun tools/audio/check-loop.ts` | Costura de los bucles y sincronía de la capa de última vuelta |

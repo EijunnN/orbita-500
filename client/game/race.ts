@@ -249,10 +249,10 @@ export class Race {
     this.ev?.set(cl(this.rpm, 0, 1.3), this.phase === 'count' ? inp.gas : k.ground ? Math.max(.25, inp.gas) : .5, bo, k.drift && k.ground ? .6 + k.driftLv * .1 : k.spinT > 0 ? 1 : 0, k.ground ? 0 : 1, 0, 0, 1)
     const e = this.o.e.cam.matrixWorld.elements, C = this.o.e.cam.position
     for (const q of this.rem) { if (!q.ev) continue; const dx = q.x - C.x, dy = q.y - C.y, dz = q.z - C.z, d = Math.hypot(dx, dy, dz), dv = (d - q.prevD) / Math.max(dt, .004); q.prevD = d; const s = cl(q.speed / BASE_SPEED, 0, 1.4), gr = (s * 4) % 1; q.ev.set(this.phase === 'count' ? .3 : .45 + .5 * gr, .7, q.r.st.boost > .5 ? 1 : 0, q.r.st.drift ? .6 : 0, q.r.st.ground ? 0 : 1, d, cl((dx * e[0] + dy * e[1] + dz * e[2]) / (d + 3), -1, 1), cl(1 - dv / 260, .8, 1.25)) }
-    this.o.audio.ambience(cl(.18 + this.crowdNear() * .6 + this.cheer * .3), cl(sp * .7 + (k.ground ? 0 : .3))); this.o.audio.intensity(cl(bo * .6 + (this.place === 1 ? .3 : 0) + (k.cometT > 0 ? .6 : 0)))
+    this.o.audio.ambience(this.tr.def.free ? 0 : cl(.18 + this.crowdNear() * .6 + this.cheer * .3), cl(sp * .7 + (k.ground ? 0 : .3))); this.o.audio.intensity(cl(bo * .6 + (this.place === 1 ? .3 : 0) + (k.cometT > 0 ? .6 : 0)))
     this.warn -= dt; if (this.incoming > .15 && this.warn <= 0) { this.o.audio.play('missile_warn', { vol: .4 + this.incoming * .6 }); this.warn = .55 - this.incoming * .4 }
   }
-  private warn = 0; private crowdNear() { const s = this.me.s, L = this.tr.length, d = Math.min(Math.abs(s - 40), Math.abs(L - s + 40)); return cl(1 - d / 220) }
+  private warn = 0; private crowdNear() { if (this.tr.def.free) return 0; const s = this.me.s, L = this.tr.length, d = Math.min(Math.abs(s - 40), Math.abs(L - s + 40)); return cl(1 - d / 220) }
   // ---------- HUD ----------
   private gapT = 0
   private fillHud(dt: number) {

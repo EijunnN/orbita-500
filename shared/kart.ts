@@ -153,6 +153,10 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
       k.x -= f.rx * m * sg; k.y -= f.ry * m * sg; k.z -= f.rz * m * sg; lat -= m * sg
       if (vn * sg > 0) { const b = vn * (1 - Math.exp(-dt * 14)); k.vx -= f.rx * b; k.vy -= f.ry * b; k.vz -= f.rz * b }
     }
+    if (tr.def.free && k.fallT <= 0) { const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz, b = Math.max(0, 36 - vf) * 2.6 * dt; k.vx += f.fx * b; k.vy += f.fy * b; k.vz += f.fz * b }   // y su corriente empuja hacia delante
+    if (tr.def.free && hc < -1.5 && k.fallT <= 0) {                                                 // cinta libre: el vacío tira hacia el eje, el que va lento flota hasta la otra orilla
+      const vu = k.vx * f.ux + k.vy * f.uy + k.vz * f.uz, b = ((-1.5 - hc) * 9 - Math.min(0, vu) * 3) * dt; k.vx += f.ux * b; k.vy += f.uy * b; k.vz += f.uz * b
+    }
     if (d > 0 && d < 30 && hc < 0.5 && hc > -7 && k.fallT <= 0) {                                  // va corto por poco: un soplo lo sube hasta el canto, y así no lo atraviesa
       const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz, vu = k.vx * f.ux + k.vy * f.uy + k.vz * f.uz, need = Math.min(15, (0.5 - hc) * Math.max(vf, 8) / Math.max(d, 1.5))
       if (vu < need) { const b = (need - vu) * (1 - Math.exp(-dt * 11)); k.vx += f.ux * b; k.vy += f.uy * b; k.vz += f.uz * b }
@@ -330,7 +334,7 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
 
 export function respawn(k: Kart, tr: Track, on: Listener) {
   // retrocede a suelo firme fuera de rampas y huecos
-  let s = k.s; for (let n = 0; n < 400; n++) { const i = tr.idx(s), j = tr.idx(s + 10); if (tr.solid[i] && tr.solid[j] && Math.abs(tr.U[i * 3 + 1]) > 0.55 && !nearGap(tr, s)) break; s -= 2 }
+  let s = k.s; for (let n = 0; n < 400; n++) { const i = tr.idx(s), j = tr.idx(s + 10); if (tr.solid[i] && tr.solid[j] && (tr.def.free || Math.abs(tr.U[i * 3 + 1]) > 0.55) && !nearGap(tr, s)) break; s -= 2 }
   const d = tr.delta(k.s, s); k.prog += d; k.s = tr.wrap(s); k.lat = clamp(k.lat, -3, 3)
   k.fallT = 0; k.respT = 1.15; k.boostT = 0; k.drift = 0; k.driftT = 0; k.driftLv = 0; k.spinT = 0; k.trick = 0; k.trickId = 0; k.flA = 0; k.qx = k.qy = k.qz = k.wx = k.wy = k.wz = 0; k.qw = 1; k.nuts = Math.max(0, k.nuts - 2)
   on(EV.RESPAWN, k, 0)

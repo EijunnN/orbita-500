@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { cleanLoad, cleanName, Room } from '../shared/room'
 import type { CMsg } from '../shared/proto'
+import { TRACKS } from '../shared/types'
 import type { ServerWebSocket } from 'bun'
 
 const PORT = +(process.env.PORT ?? 3000), TRUST = process.env.TRUST_PROXY === '1', DEV = process.env.NODE_ENV === 'development'
@@ -52,7 +53,7 @@ const server = Bun.serve<WD, never>({
       const l = (u.searchParams.get('l') ?? '').split('.').map(Number), data: WD = { room: null as any, slot: -1, ip, tok: 60, t: performance.now(), m: u.searchParams.get('m') ?? 'quick', code: (u.searchParams.get('c') ?? '').toUpperCase().slice(0, 6), name: cleanName(u.searchParams.get('n')), load: cleanLoad({ char: l[0], kart: l[1], paint: l[2] }) }
       return sv.upgrade(r, { data }) ? undefined as any : new Response('ws', { status: 400 })
     }
-    if (p === '/api/top') { const t = +(u.searchParams.get('t') ?? 0) | 0; return Response.json(t >= 0 && t < 4 ? qTop.all(t) : [], { headers: { 'cache-control': 'no-store' } }) }
+    if (p === '/api/top') { const t = +(u.searchParams.get('t') ?? 0) | 0; return Response.json(t >= 0 && t < TRACKS.length ? qTop.all(t) : [], { headers: { 'cache-control': 'no-store' } }) }
     if (p === '/api/time' && r.method === 'POST') {
       if (!allow('t' + ip, 12, 60000)) return new Response('despacio', { status: 429 })
       let b: any; try { b = await r.json() } catch { return new Response('json', { status: 400 }) }

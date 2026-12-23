@@ -18,7 +18,7 @@ export function modeView(c: Ctx): View {
   const el = h(`<section class="scr mode"><div class="mode-l in" style="--i:0">${logo(400)}</div><nav class="ribs"></nav><p class="desc in" style="--i:7"><span></span></p></section>`)
   const list = $(el, '.ribs'), desc = $(el, '.desc span')
   const defs: [string, string, () => void][] = [
-    ['Copa', 'Cuatro circuitos seguidos. Gana quien suma más puntos.', () => solo('gp')],
+    ['Copa', 'Cinco circuitos seguidos. Gana quien suma más puntos.', () => solo('gp')],
     ['Carrera rápida', 'Eliges circuito y rivales. Tres vueltas y a otra cosa.', () => solo('quick')],
     ['Contrarreloj', 'Tú, la pista y el crono. Sin objetos ni excusas.', () => solo('trial')],
     ['En línea', 'Hasta ocho pilotos, con amigos o con quien aparezca.', () => { c.flow.mode = 'online'; c.go('online') }],

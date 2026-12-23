@@ -11,6 +11,7 @@ const SONGS: Record<string, () => Promise<{ song: Song; main: St; stem?: St; x?:
   glacial: async () => (await import('./songs/glacial')).glacial(),
   fragua: async () => (await import('./songs/fragua')).fragua(),
   kuiper: async () => (await import('./songs/kuiper')).kuiper(),
+  infinita: async () => (await import('./songs/infinita')).infinita(),
   results: async () => (await import('./songs/results')).results(),
 }
 if (import.meta.main) {

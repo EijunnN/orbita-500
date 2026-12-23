@@ -1,9 +1,9 @@
-// bun tools/audio/build.ts [nombres]  — regenera TODO (o solo lo pedido: menu saturno glacial fragua kuiper results sfx voices amb)
+// bun tools/audio/build.ts [nombres]  — regenera TODO (o solo lo pedido: menu saturno glacial fragua kuiper infinita results sfx voices amb)
 // render en paralelo → WAV en tools/audio/.cache → AAC en public/audio → client/audio/manifest.ts
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { readAudio, sec, SR, St, writeWav, ff } from './dsp'
 import { TMP } from './render'
-const OUT = 'public/audio', MUSIC = ['menu', 'saturno', 'glacial', 'fragua', 'kuiper', 'results'], ALL = [...MUSIC, 'sfx', 'voices', 'amb'], MARGIN = 0.25, MARK = 0.125, HEAD = 0.25 // marca de sincronía + silencio antes del margen
+const OUT = 'public/audio', MUSIC = ['menu', 'saturno', 'glacial', 'fragua', 'kuiper', 'infinita', 'results'], ALL = [...MUSIC, 'sfx', 'voices', 'amb'], MARGIN = 0.25, MARK = 0.125, HEAD = 0.25 // marca de sincronía + silencio antes del margen
 /** El AAC de Media Foundation rinde a 96k como el de ffmpeg a 128k; fuera de Windows se usa el de ffmpeg */
 const aac = (src: string, dst: string, kbps: number, mono = false) => { const m = mono ? ['-af', 'pan=mono|c0=0.5*c0+0.5*c1'] : [] /* '-ac 1' suma +3 dB en coma flotante */, tail = ['-movflags', '+faststart', '-map_metadata', '-1', dst]; if (!mono && kbps >= 96) try { ff(['-v', 'error', '-y', '-i', src, '-c:a', 'aac_mf', '-b:a', kbps + 'k', ...tail]); return } catch { kbps = Math.round(kbps * 1.2) } ff(['-v', 'error', '-y', '-i', src, ...m, '-c:a', 'aac', '-b:a', kbps + 'k', '-cutoff', mono ? '14500' : '15500', ...tail]) }
 /** Bucle con márgenes circulares: da igual cuántas muestras de relleno añada u omita el códec */

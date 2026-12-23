@@ -104,7 +104,7 @@ export function results(mode: 'gp' | 'quick' | 'trial' | 'online', race = 2): vo
   const P = [15, 12, 10, 8, 6, 4, 2, 1], ord = [2, 1, 6, 0, 4, 3, 5, 7], prev = [12, 15, 6, 10, 8, 4, 2, 1]
   let rows: ResultRow[] = ord.map((c, i) => ({ slot: c, num: CHARS[c].num, name: c === 1 ? host.playerName : CHARS[c].name, color: CHARS[c].c1, char: c, ms: 121334 + i * i * 412 + i * 700, bestLapMs: 39800 + ((i * 7) % 5) * 340, points: mode === 'quick' ? 0 : P[i], total: prev[i] * (race - 1) + P[i], isMe: c === 1, isBot: c !== 1, dnf: i === 7 }))
   if (mode === 'trial') rows = [rows[1]]
-  ui.setResults({ rows, track: 1, mode, race, races: 4, isRecord: mode !== 'gp', canContinue: true })
+  ui.setResults({ rows, track: 1, mode, race, races: 5, isRecord: mode !== 'gp', canContinue: true })
 }
 
 // ---------- Decorado ----------

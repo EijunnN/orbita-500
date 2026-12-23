@@ -111,7 +111,7 @@ function attach(s: Session) {
     race?.msg(m)
   }
 }
-function startLocal() { endRace(); ses?.close(); const o = solo; attach(new LocalSession({ track: o.track, laps: TRACKS[o.track].laps, difficulty: o.difficulty, mode: o.mode, races: o.mode === 'gp' ? 4 : 1, bots: o.mode !== 'trial', seed: (Math.random() * 1e9) | 0 }, host.playerName || 'Tú', host.loadout)) }
+function startLocal() { endRace(); ses?.close(); const o = solo; attach(new LocalSession({ track: o.track, laps: TRACKS[o.track].laps, difficulty: o.difficulty, mode: o.mode, races: o.mode === 'gp' ? TRACKS.length : 1, bots: o.mode !== 'trial', seed: (Math.random() * 1e9) | 0 }, host.playerName || 'Tú', host.loadout)) }
 function online(path: string) { ses?.close(); mode = 'online'; const s = new NetSession(path + '&n=' + encodeURIComponent(host.playerName || 'Piloto') + '&l=' + [host.loadout.char, host.loadout.kart, host.loadout.paint].join('.')); lobbyMode = false; attach(s) }
 async function beginRace(m: Extract<SMsg, { e: 'load' }>) {
   endRace(); const id = raceId; ctl.racing = false; scene = 'none'; dropDemo(); if (stR) { stR.dispose(); stR = null; stK = '' }

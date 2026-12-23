@@ -23,8 +23,10 @@ export interface Seg {
   el?: number; er?: number
   gap?: boolean
   surf?: number
-  /** giro completo alrededor del eje (sacacorchos), grados */
+  /** giro completo alrededor del eje (sacacorchos), grados. En pistas libres se acumula: 180 deja la pista boca abajo */
   roll?: number
+  /** solo pistas libres: cabeceo del tramo en grados, + = la pista se levanta hacia el techo del piloto */
+  pitch?: number
   /** rizo vertical: radio; len se ignora */
   loop?: number; loopShift?: number
   flex?: boolean
@@ -33,7 +35,9 @@ export interface Seg {
   grav?: number
   f?: Feat[]
 }
-export interface TrackDef { id: string; start: { x: number; y: number; z: number; heading: number }; segs: Seg[]; defW: number }
+export interface TrackDef { id: string; start: { x: number; y: number; z: number; heading: number }; segs: Seg[]; defW: number
+  /** cinta libre en 3D: cada tramo gira en el marco del piloto (`turn`, `pitch`, `roll`), sin suelo ni horizonte. `len` y giros salen de tools/cerrar.ts, que hace que cierre */
+  free?: boolean }
 
 export interface Boost { s: number; lat: number; len: number; hw: number }
 export interface Ramp { s0: number; len: number; h: number; lat: number; hw: number }
@@ -69,7 +73,61 @@ export class Track {
   segStart: number[] = []
   closeErr = 0
 
-  constructor(public def: TrackDef) { this.build() }
+  constructor(public def: TrackDef) { if (def.free) this.buildFree(); else this.build() }
+
+  /** recorre la cinta libre; devuelve puntos y marcos (sin peralte) en cada metro, y el marco final */
+  static walk(def: TrackDef, segs: Seg[]) {
+    const segN = segs.map(s => Math.max(4, Math.round(s.len))), n = segN.reduce((a, b) => a + b, 0), kt = new Float64Array(n), kp = new Float64Array(n), kr = new Float64Array(n), segOf = new Int32Array(n)
+    let i = 0; segs.forEach((s, q) => { const m = segN[q], e = s.len / m; for (let j = 0; j < m; j++, i++) { segOf[i] = q; kt[i] = (s.turn ?? 0) * D2R / m; kp[i] = (s.pitch ?? 0) * D2R / m; kr[i] = (s.roll ?? 0) * D2R / m } void e })
+    boxFilter(kt, 9); boxFilter(kp, 9); boxFilter(kr, 11)
+    const M = new Float64Array((n + 1) * 12), h = def.start.heading * D2R
+    let px = def.start.x, py = def.start.y, pz = def.start.z, fx = Math.sin(h), fy = 0, fz = Math.cos(h), ux = 0, uy = 1, uz = 0
+    for (i = 0; i <= n; i++) {
+      let rx = fy * uz - fz * uy, ry = fz * ux - fx * uz, rz = fx * uy - fy * ux
+      M.set([px, py, pz, fx, fy, fz, rx, ry, rz, ux, uy, uz], i * 12); if (i === n) break
+      const ds = segs[segOf[i]].len / segN[segOf[i]], a = kt[i], b = kp[i], c = kr[i]
+      // medio paso para la posición: arcos de verdad, no poligonales
+      let gx = fx + (ux * b - rx * a) * .5, gy = fy + (uy * b - ry * a) * .5, gz = fz + (uz * b - rz * a) * .5, l = Math.hypot(gx, gy, gz); px += gx / l * ds; py += gy / l * ds; pz += gz / l * ds
+      let vx = ux - fx * b - rx * c, vy = uy - fy * b - ry * c, vz = uz - fz * b - rz * c
+      fx += ux * b - rx * a; fy += uy * b - ry * a; fz += uz * b - rz * a; l = Math.hypot(fx, fy, fz); fx /= l; fy /= l; fz /= l
+      l = vx * fx + vy * fy + vz * fz; vx -= fx * l; vy -= fy * l; vz -= fz * l; l = Math.hypot(vx, vy, vz); ux = vx / l; uy = vy / l; uz = vz / l
+    }
+    return { n, segN, segOf, kt, M }
+  }
+  private buildFree() {
+    const def = this.def, segs = def.segs, w = Track.walk(def, segs), N = w.n, M = w.M, e = N * 12
+    this.closeErr = Math.hypot(M[e] - M[0], M[e + 1] - M[1], M[e + 2] - M[2])
+    // peralte y anchos por muestra
+    const bk = new Float64Array(N), W = new Float64Array(N), SLa = new Float64Array(N), SRa = new Float64Array(N); let wv = def.defW, l0 = 0, r0 = 0, i = 0
+    segs.forEach((s, q) => { wv = s.w ?? wv; l0 = s.sl ?? l0; r0 = s.sr ?? r0; for (let j = 0; j < w.segN[q]; j++, i++) { bk[i] = (s.bank ?? 0) * D2R * Math.sign(s.turn ?? 1); W[i] = wv; SLa[i] = l0; SRa[i] = r0 } })
+    boxFilter(bk, 14); boxFilter(W, 8); boxFilter(SLa, 6); boxFilter(SRa, 6)
+    // lo poco que no cierra se reparte por toda la vuelta: posición y giro
+    const X = new Float64Array(N * 3), fxx = (k: number, o: number) => M[k * 12 + o]
+    const er = [0, 1, 2].map(k => { const a = (k + 1) % 3, b = (k + 2) % 3; let v = 0; for (const o of [3, 6, 9]) v += fxx(N, o + a) * fxx(0, o + b) - fxx(N, o + b) * fxx(0, o + a); return v / 2 })     // rotación (pequeña) de final a principio
+    for (let k = 0; k < N; k++) for (let c = 0; c < 3; c++) X[k * 3 + c] = fxx(k, c) - (M[e + c] - M[c]) * k / N
+    const cum = new Float64Array(N + 1); for (let k = 0; k < N; k++) { const b = (k + 1) % N; cum[k + 1] = cum[k] + Math.hypot(X[b * 3] - X[k * 3], X[b * 3 + 1] - X[k * 3 + 1], X[b * 3 + 2] - X[k * 3 + 2]) }
+    this.length = cum[N]; const n = this.n = Math.round(this.length); this.ds = this.length / n; this.alloc(n)
+    const S0: number[] = [], S1: number[] = []; { let a = 0; for (const m of w.segN) { S0.push(cum[a]); a += m; S1.push(cum[a]) } }
+    let j = 0; const T = new Float64Array(12)
+    for (let k = 0; k < n; k++) {
+      const s = k * this.ds; while (j < N - 1 && cum[j + 1] <= s) j++
+      const b = (j + 1) % N, t = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]), g = (j + t) / N, mix = (A: ArrayLike<number>) => A[j] + (A[b] - A[j]) * t, o = k * 3
+      for (let c = 0; c < 3; c++) this.P[o + c] = X[j * 3 + c] + (X[b * 3 + c] - X[j * 3 + c]) * t
+      for (const q of [3, 9]) { const v = [0, 1, 2].map(c => M[j * 12 + q + c] + (M[(j + 1) * 12 + q + c] - M[j * 12 + q + c]) * t); for (let c = 0; c < 3; c++) { const a = (c + 1) % 3, d = (c + 2) % 3; T[q + c] = v[c] + (er[a] * v[d] - er[d] * v[a]) * g } }
+      let fx = T[3], fy = T[4], fz = T[5], l = Math.hypot(fx, fy, fz); fx /= l; fy /= l; fz /= l
+      let rx = fy * T[11] - fz * T[10], ry = fz * T[9] - fx * T[11], rz = fx * T[10] - fy * T[9]; l = Math.hypot(rx, ry, rz); rx /= l; ry /= l; rz /= l
+      const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx, a = mix(bk), ca = Math.cos(a), sa = Math.sin(a), sg = segs[w.segOf[j]]
+      this.F.set([fx, fy, fz], o); this.R.set([rx * ca + ux * sa, ry * ca + uy * sa, rz * ca + uz * sa], o); this.U.set([ux * ca - rx * sa, uy * ca - ry * sa, uz * ca - rz * sa], o)
+      this.W[k] = mix(W); this.SL[k] = mix(SLa); this.SR[k] = mix(SRa); this.K[k] = mix(w.kt); this.grav[k] = sg.grav ?? 1
+      this.solid[k] = sg.gap ? 0 : 1; this.surf[k] = sg.surf ?? 0; this.EL[k] = sg.el ?? 0; this.ER[k] = sg.er ?? 0
+    }
+    this.finish(segs, S0, S1)
+  }
+  private alloc(n: number) {
+    const F32 = (m = 1) => new Float32Array(n * m)
+    this.P = F32(3); this.F = F32(3); this.R = F32(3); this.U = F32(3); this.W = F32(); this.SL = F32(); this.SR = F32(); this.K = F32(); this.line = F32(); this.grav = F32()
+    this.EL = new Uint8Array(n); this.ER = new Uint8Array(n); this.solid = new Uint8Array(n); this.surf = new Uint8Array(n)
+  }
 
   private layout(segs: Seg[], def: TrackDef) {
     // 1) por tramo -> muestras de curvatura/altura en planta
@@ -165,10 +223,7 @@ export class Track {
     // longitud de arco y remuestreo
     const cum = new Float64Array(n0 + 1)
     for (let i = 0; i < n0; i++) { const b = (i + 1) % n0; cum[i + 1] = cum[i] + Math.hypot(X[b] - X[i], Y[b] - Y[i], Z[b] - Z[i]) }
-    this.length = cum[n0]; const n = this.n = Math.round(this.length); this.ds = this.length / n
-    const F32 = (m = 1) => new Float32Array(n * m)
-    this.P = F32(3); this.F = F32(3); this.R = F32(3); this.U = F32(3); this.W = F32(); this.SL = F32(); this.SR = F32(); this.K = F32(); this.line = F32(); this.grav = F32()
-    this.EL = new Uint8Array(n); this.ER = new Uint8Array(n); this.solid = new Uint8Array(n); this.surf = new Uint8Array(n)
+    this.length = cum[n0]; const n = this.n = Math.round(this.length); this.ds = this.length / n; this.alloc(n)
     const segS0: number[] = [], segS1: number[] = []
     { let acc = 0; for (let q = 0; q < segs.length; q++) { segS0.push(cum[acc]); acc += L.segN[q]; segS1.push(cum[acc]) } }
     let j = 0
@@ -195,7 +250,11 @@ export class Track {
       this.solid[i] = sg.gap ? 0 : 1; this.surf[i] = sg.surf ?? 0
       this.EL[i] = sg.el ?? 0; this.ER[i] = sg.er ?? 0
     }
-    this.segStart = segS0
+    this.finish(segs, segS0, segS1)
+  }
+  /** zonas, línea de carrera y elementos: común a todas las pistas */
+  private finish(segs: Seg[], segS0: number[], segS1: number[]) {
+    const n = this.n; this.segStart = segS0
     // zonas y huecos
     for (let q = 0; q < segs.length; q++) {
       const s = segs[q]

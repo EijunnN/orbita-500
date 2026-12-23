@@ -82,7 +82,7 @@ export function lobbyView(c: Ctx): View & { set(l: LobbyState): void } {
   const copy = async () => { try { await navigator.clipboard.writeText(url()); c.host.sfx('ok'); c.toast('Enlace copiado') } catch { c.host.sfx('error'); c.toast(`No se pudo copiar. El código es ${c.lobby?.code}`, 'error') } }
   c.focus.bind(cp, { ok: copy })
   c.focus.bind(sh, { ok: () => { navigator.share ? navigator.share({ title: 'Órbita 500', text: `Corre conmigo en la sala ${c.lobby?.code}`, url: url() }).catch(() => {}) : copy() } })
-  const trk = (d: number) => () => { c.host.sfx('ok'); c.host.hostSetTrack(((c.lobby?.track ?? 0) + d + 4) % 4) }
+  const trk = (d: number) => () => { c.host.sfx('ok'); c.host.hostSetTrack(((c.lobby?.track ?? 0) + d + TRACKS.length) % TRACKS.length) }
   c.focus.bind(pl, { ok: trk(-1) }); c.focus.bind(pr, { ok: trk(1) })
   const me = () => c.lobby?.players.find(p => p.isMe)
   c.focus.bind(rdy, { ok: () => { c.host.sfx('ok'); c.host.setReady(!me()?.ready) } })

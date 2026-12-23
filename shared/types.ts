@@ -30,6 +30,7 @@ export const TRACKS: TrackInfo[] = [
   { id: 'glacial', name: 'Cometa Glacial', place: 'Cometa 41P, cara oculta', laps: 3, color: '#2B4BD8' },
   { id: 'fragua', name: 'Fragua de Ío', place: 'Astilleros de Ío', laps: 3, color: '#F0432A' },
   { id: 'kuiper', name: 'Neón Kuiper', place: 'Ciudad Kuiper, nivel 500', laps: 3, color: '#FF7DA8' },
+  { id: 'infinita', name: 'Cinta Infinita', place: 'Donde se acaba el espacio', laps: 3, color: '#9B7BFF' },
 ]
 export const ITEM = { NONE: 0, NITRO: 1, NITRO3: 2, DISCO: 3, COMETA: 4, PLASMA: 5, BURBUJA: 6, SINGULARIDAD: 7, PULSO: 8, MODO_COMETA: 9 } as const
 export const ITEM_NAMES = ['', 'Nitro', 'Triple nitro', 'Tapacubos', 'Cometa', 'Plasma', 'Burbuja', 'Singularidad', 'Pulso', 'Modo cometa']
