@@ -16,14 +16,14 @@ export const JOBS: Trabajo[] = [
     { id: 'b2', c: 1, desde: llega(72), cam: { k: 'rel', ang: [150, 62], d: [6.4, 4.8], u: [1.4, .7], lu: .7, fov: 50 } },
     { id: 'b3', c: 1, desde: llega(168), cam: { k: 'rel', w: 'delante', f: [-7, -3.4], r: [3, 2.6], u: [1.3, 1], lu: .6, lf: 2, fov: [60, 50] } },
     { id: 'b4', c: 2, desde: llega(356), hud: true },
-    { id: 'c0', c: 2, desde: llega(957), cam: { k: 'rel', ang: [40, 118], d: [6.6, 5.4], u: [.4, -.4], lu: .6, fov: [54, 46], muro: 0, rec: .8 }, slow: [1, .5], su: .25 },
+    { id: 'c0', c: 2, desde: llega(957), cam: { k: 'rel', ang: [-40, -112], d: [6.6, 5.2], u: [.4, .45], lu: .6, fov: [54, 46], rec: .8 }, slow: [1, .5], su: .25 },
     { id: 'c1', c: 1, desde: llega(1080), cam: { k: 'fija', ds: 50, lat: 8, h: 1.1, zoom: [18, 60, 600] } },
   ] },
   { id: 'glacial', pista: 1, semilla: 21, dif: 0, yo: { char: 6, kart: 1, paint: 0 }, planos: [
     { id: 'g1', c: 1, desde: "r.phase==='count'&&r.t>-6.3", cam: { k: 'vuelo', s: [1370, 1470], lat: [-14, 4], h: [26, 12], look: 70, lh: 4, fov: [62, 52], ease: 'lin' }, card: { k: 'pista', a: 'Cometa Glacial', b: 'Cometa 41P, cara oculta', w: 9.6, total: 3.2 }, vol: .6 },
     { id: 'g2', c: 1, desde: llega(250), cam: { k: 'rel', ang: [165, 200], d: [6.5, 5], u: [.9, 1.2], lu: .7, fov: 58 }, card: { k: 'pista', a: 'Cometa Glacial', b: 'Cometa 41P, cara oculta', w: 9.6, t0: 1.6, total: 3.2 } },
     { id: 'g3', c: 2, desde: llega(496), cam: { k: 'rel', ang: [70, 160], d: [6.6, 5.6], u: [.5, -.6], lu: .6, fov: [56, 46], muro: 0, rec: .8 }, slow: [1, .55], su: .2 },
-    { id: 'g4', c: 1, desde: llega(1232), cam: { k: 'rel', w: 'delante', ang: [-150, -60], d: [6.6, 6], u: [1.2, .3], lu: .6, fov: 54, muro: 0 } },
+    { id: 'g4', c: 1, desde: llega(1232), cam: { k: 'rel', w: 'delante', ang: [30, 62], d: [5.4, 4.4], u: [.7, .5], lu: .75, fov: [50, 44] } },
   ] },
   { id: 'fragua', pista: 2, semilla: 31, dif: 0, yo: { char: 3, kart: 2, paint: 0 }, planos: [
     { id: 'f1', c: 1, desde: "r.phase==='count'&&r.t>-6.3", cam: { k: 'vuelo', s: [735, 830], lat: [-5, 3], h: [15, 9], look: 70, lh: 4, fov: [62, 52], ease: 'lin' }, card: { k: 'pista', a: 'Fragua de Ío', b: 'Astilleros de Ío', w: 8, total: 3.2 }, vol: .6 },
