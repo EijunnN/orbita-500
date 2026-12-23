@@ -65,7 +65,7 @@ export const PAGE = String.raw`
   }
   // ---- avance ----
   T.skip = async (js, max) => { const o = orbita, f = new Function('o', 'r', 'k', 'return ' + js), rn = o.e.render; T.rec = false; o.e.render = () => { }; let ok = false; try { for (let i = 0; i < max * 60; i++) { o.frame(1 / 60); if (f(o, o.race, o.race && o.race.me)) { ok = true; break } if (i % 60 === 59) await new Promise(r => setTimeout(r)) } } finally { o.e.render = rn } return ok }
-  T.start = S => { document.querySelector('.hud')?.classList.remove('pre'); T.shot = S; T.t = 0; T.first = true; T.ev = []; T.eng = []; T.slow = S.slow ? v2(S.slow, 0) : 1; document.body.classList.toggle('trl-nh', !S.hud); T.rec = true; if (orbita.race) { orbita.race.camFn = T.cam; orbita.race.nicks = !!S.hud } orbita.e.cut(); delete T.layer.dataset.k }
+  T.start = S => { { const h = document.querySelector('.hud'); if (h) { h.style.transition = 'none'; h.classList.remove('pre') } } T.shot = S; T.t = 0; T.first = true; T.ev = []; T.eng = []; T.slow = S.slow ? v2(S.slow, 0) : 1; document.body.classList.toggle('trl-nh', !S.hud); T.rec = true; if (orbita.race) { orbita.race.camFn = T.cam; orbita.race.nicks = !!S.hud } orbita.e.cut(); delete T.layer.dataset.k }
   T.frame = (fps, sub) => {
     const S = T.shot, o = orbita, d = 1 / fps, u = T.t / S.dur; T.slow = S.slow ? Array.isArray(S.slow) ? mix(S.slow[0], S.slow[1], ss((u - (S.su ?? .3)) * 4)) : S.slow : 1
     if (S.pre) S.pre(T)

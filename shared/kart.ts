@@ -145,8 +145,40 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT) 
       if (Math.abs(vn) > 5) { on(EV.WALL, k, Math.abs(vn)); if (Math.abs(vn) > 11 && k.drift) endDrift(k, on, false) }
       k.scrape = 1; k.scrapeSide = sg
     }
-  } else if (!solid) {                                                     // en un hueco: pasillo invisible blando
-    const lim = Math.max(limL, limR) + 5; if (Math.abs(lat) > lim) { const o = (Math.abs(lat) - lim) * Math.sign(lat) * 5 * dt; k.vx -= f.rx * o * 8; k.vy -= f.ry * o * 8; k.vz -= f.rz * o * 8 }
+  } else if (!solid) {                                                     // en un hueco: pasillo blando que se cierra hacia la recepción, para entrar siempre entre sus muros
+    let g = tr.gaps[0], d = 1e9; for (const q of tr.gaps) { const e = tr.delta(ns, q.s1); if (e > -2 && e < d) { d = e; g = q } }
+    const j = tr.idx(g.s1 + 1.5), free = d > 1e8 ? 5 : 5 * clamp((d - 5) / 32, 0, 1), right = lat > 0, lim = (right ? tr.limR(j) : tr.limL(j)) - 1.1 + free, over = Math.abs(lat) - lim
+    if (over > 0) {
+      const sg = right ? 1 : -1, m = Math.min(over, 11 * dt), vn = k.vx * f.rx + k.vy * f.ry + k.vz * f.rz
+      k.x -= f.rx * m * sg; k.y -= f.ry * m * sg; k.z -= f.rz * m * sg; lat -= m * sg
+      if (vn * sg > 0) { const b = vn * (1 - Math.exp(-dt * 14)); k.vx -= f.rx * b; k.vy -= f.ry * b; k.vz -= f.rz * b }
+    }
+    if (d > 0 && d < 30 && hc < 0.5 && hc > -7 && k.fallT <= 0) {                                  // va corto por poco: un soplo lo sube hasta el canto, y así no lo atraviesa
+      const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz, vu = k.vx * f.ux + k.vy * f.uy + k.vz * f.uz, need = Math.min(15, (0.5 - hc) * Math.max(vf, 8) / Math.max(d, 1.5))
+      if (vu < need) { const b = (need - vu) * (1 - Math.exp(-dt * 11)); k.vx += f.ux * b; k.vy += f.uy * b; k.vz += f.uz * b }
+    }
+  }
+  if (solid && !k.ground && k.air > 0.12 && hc < -1.15 && hc > -9) for (const g of tr.gaps) {     // corto: choca con el frente de la plataforma, no la atraviesa
+    const d = tr.delta(g.s1, ns); if (d < -0.5 || d > 4) continue
+    const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz, b = d + 0.9; k.x -= f.fx * b; k.y -= f.fy * b; k.z -= f.fz * b
+    if (vf > 0) { on(EV.WALL, k, vf); const m = vf * 1.22; k.vx -= f.fx * m; k.vy -= f.fy * m; k.vz -= f.fz * m }
+    k.s = tr.wrap(g.s1 - 0.9); k.prog -= b; return
+  }
+  // costados y trasera de las rampas sueltas: son pared si se llega por debajo de su altura
+  if (solid) for (const r of tr.ramps) {
+    const d = tr.delta(r.s0, ns); if (d < 0 || d > r.len + 1) continue
+    const t = Math.min(1, d / r.len), top = r.h * t * t * (1.6 - 0.6 * t); if (top < 0.4 || hc > top - 0.32) continue
+    const dl = lat - r.lat, pen = r.hw + 0.85 - Math.abs(dl); if (pen <= 0) continue
+    const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz
+    if (d > r.len - 0.6 && pen > 0.5) { if (vf < 0) { const b = r.len + 1 - d, m = vf * 1.3; k.x += f.fx * b; k.y += f.fy * b; k.z += f.fz * b; k.vx -= f.fx * m; k.vy -= f.fy * m; k.vz -= f.fz * m; if (vf < -5) on(EV.WALL, k, -vf) } continue }
+    if (pen > 1.5) continue
+    const sg = dl > 0 ? -1 : 1, vn = k.vx * f.rx + k.vy * f.ry + k.vz * f.rz                  // sg: hacia la rampa
+    k.x -= f.rx * pen * sg; k.y -= f.ry * pen * sg; k.z -= f.rz * pen * sg; lat -= pen * sg
+    if (vn * sg > 0) {
+      const b = vn * (Math.abs(vn) > 6 ? 1.35 : 1.02); k.vx -= f.rx * b; k.vy -= f.ry * b; k.vz -= f.rz * b
+      const dn = k.dx * f.rx + k.dy * f.ry + k.dz * f.rz; if (dn * sg > 0) { const q = dn * 0.6; k.dx -= f.rx * q; k.dy -= f.ry * q; k.dz -= f.rz * q; norm(k) }
+      if (Math.abs(vn) > 5) on(EV.WALL, k, Math.abs(vn)); k.scrape = 1; k.scrapeSide = sg
+    }
   }
   k.lat = lat
 

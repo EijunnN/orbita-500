@@ -1,14 +1,14 @@
 // Cometa Glacial -> public/gen/glacial.o5     bun tools/bake/glacial.ts [--quick] [--isla (recalcula isla y cueva)]
 import { existsSync, mkdirSync } from 'fs'
 import { getTrack } from '../../shared/tracks'
-import { buildRoad, buildFence, wallDecals, Decals, frameAt, uprightAt, at, type RoadStyle } from '../geo/road'
+import { buildRoad, chapaRampas, buildFence, wallDecals, Decals, frameAt, uprightAt, at, type RoadStyle } from '../geo/road'
 import { G, mt, hex, mixc, T, S, RY, RX, RZ, mul, xf, nrm, cross, basis, type V3, type M4, type Mesh, mergeMesh, I4 } from '../geo/builder'
 import * as K from '../geo/kit'
 import { C, P, PANEL, METAL, CONC, GLOW } from '../geo/kit'
 import { cap, cl, fbm, lerp, pn, rng, ss, surfaceNets, vor, smax, smin, sph, ell } from '../geo/sdf'
 import { bakeAO, bakeAOP, simplify, split, writeWorld, type Part } from '../geo/pack'
 import { DET } from '../../client/render/textures'
-import { sample } from './terrain'
+import { capRoad, sample } from './terrain'
 import { GL, NIEVE, COL, almohada, campo, calzada, carambano, cascadaHielo, lejana, casquete, cercha, letras, cristal, isla, racimo, xmesh } from './glacial_util'
 import { cueva as cascara, columna, type Clara } from './glacial_cueva'
 
@@ -69,6 +69,7 @@ for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) {
 // explanada de la estación
 const EST = (() => { const s = (z1('estacion').s0 + z1('estacion').s1) / 2 - 4, l = -tr.limL(tr.idx(s)) - 29; const p = xz(s, l); return { s, x: p[0], z: p[1], y: sample(F, Hf, p[0], p[1]) + 0.4, r: 27 } })()
 for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const q = i + j * F.nx, x = F.x0 + i * F.c, z = F.z0 + j * F.c, d = Math.hypot(x - EST.x, z - EST.z); Hf[q] = lerp(Hf[q], EST.y, ss(EST.r + 14, EST.r - 4, d) * ss(1, 5, F.D[q])) }
+capRoad(tr, F, Hf)
 const H = (x: number, z: number) => sample(F, Hf, x, z)
 const mask = (x: number, z: number) => { const d = sample(F, F.D, x, z), ins = sample(F, F.In, x, z), s = sample(F, F.S, x, z), n = fbm(x * 0.017, 4, z * 0.017, 3) * 15; const w = lerp(50, 19, ss(cS0 + 95, cS0 + 125, s) * ss(cS1 + 60, cS1 + 20, s)); const o = lerp(d - w + n, -22 - Math.max(0, d) * 0.3, ss(0.35, 0.65, ins)); return smax(o, -canyon(x, z), 5) }
 
@@ -98,7 +99,7 @@ const luzCr = (x: number, y: number, z: number, r: number, c: string, e = 0.42) 
   for (let s = a; s < b; s += 9.5) for (const sd of [-1, 1]) { n++; const k = tr.idx(s), sc = 0.9 + R() * 1.5, l = sd * ((sd > 0 ? tr.limR(k) : tr.limL(k)) + 3.6 + sc * 1.7 + R() * 5), [x, z] = xz(s + R() * 5, l), c = colN[(Math.floor(s / 34) + (R() < 0.3 ? 1 : 0) + (sd > 0 ? 1 : 0)) % 3], y = H(x, z); racimo(g3, [x, y, z], sc, c, n, 6); luzCr(x, y, z, 5 + sc * 5, c); ocup.push([x, sc * 2.6, z]) }
   for (let i = 0; i < 16; i++) { n++; const s = lerp(a, b, R()), k = tr.idx(s), sd = R() < 0.6 ? -1 : 1, sc = 2.4 + R() * 2.2, l = sd * ((sd > 0 ? tr.limR(k) : tr.limL(k)) + 19 + R() * 19), [x, z] = xz(s, l); if (mask(x, z) > -4 || sample(F, F.D, x, z) < 14) continue; const c = colN[Math.floor(R() * 4)], y = H(x, z); racimo(g3, [x, y - 0.4, z], sc, c, n, 7); luzCr(x, y, z, 7 + sc * 5, c); ocup.push([x, sc * 2.6, z]) }
   // portal: dos gigantes que se cruzan sobre la calzada
-  for (const [q, c1, c2] of [[0.36, 'magenta', 'cian'], [0.72, 'ambar', 'magenta']] as [number, string, string][]) { const s = lerp(a, b, q), k = tr.idx(s); for (const sd of [-1, 1]) { const lim = sd > 0 ? tr.limR(k) : tr.limL(k), p = at(tr, s + sd * 1.4, sd * (lim + 9), -4), top = at(tr, s + sd * 1.4, -sd * 5.5, 19 + sd), c = sd > 0 ? c1 : c2, d: V3 = [top[0] - p[0], top[1] - p[1], top[2] - p[2]]; cristal(g3, p, d, 36, 2.6, COL[c][0], COL[c][1], 0.66, 5 + sd); for (let i = 0; i < 5; i++) cristal(g3, [p[0] + R() * 4 - 2, p[1], p[2] + R() * 4 - 2], [d[0] * (0.1 + R() * 0.8) + R() * 8 - 4, d[1], d[2] * (0.1 + R() * 0.8) + R() * 8 - 4], 8 + R() * 9, 1 + R() * 0.8, COL[c][0], COL[c][1], 0.62, i * 7 + sd); luzCr(p[0], p[1] + 4, p[2], 17, c, 0.5); ocup.push([p[0], 7, p[2]]) } }
+  for (const [q, c1, c2] of [[0.36, 'magenta', 'cian'], [0.72, 'ambar', 'magenta']] as [number, string, string][]) { const s = lerp(a, b, q), k = tr.idx(s); for (const sd of [-1, 1]) { const lim = sd > 0 ? tr.limR(k) : tr.limL(k), p = at(tr, s + sd * 1.4, sd * (lim + 9), -4), top = at(tr, s + sd * 1.4, sd * (lim - 5.7), 19) /* a la altura de un kart en el aire, fuera de los muros: se cruzan arriba */, c = sd > 0 ? c1 : c2, d: V3 = [top[0] - p[0], top[1] - p[1], top[2] - p[2]]; cristal(g3, p, d, 38 + sd, 2.5, COL[c][0], COL[c][1], 0.66, 5 + sd); for (let i = 0; i < 5; i++) cristal(g3, [p[0] + R() * 4 - 2, p[1], p[2] + R() * 4 - 2], [d[0] * (0.1 + R() * 0.8) + R() * 8 - 4, d[1], d[2] * (0.1 + R() * 0.8) + R() * 8 - 4], 8 + R() * 9, 1 + R() * 0.8, COL[c][0], COL[c][1], 0.62, i * 7 + sd); luzCr(p[0], p[1] + 4, p[2], 17, c, 0.5); ocup.push([p[0], 7, p[2]]) } }
   // galería de la cueva
   for (const [s, l, sc, c] of [[232, -25, 1.5, 'magenta'], [244, -28, 2.1, 'violeta'], [257, -25, 1.4, 'ambar'], [214, 15, 0.9, 'cian'], [283, -14.4, 0.7, 'magenta'], [318, -14.6, 0.8, 'ambar']] as [number, number, number, string][]) { const p = at(tr, s, l, 0), y = Math.min(H(p[0], p[2]), p[1] + 1); racimo(g3, [p[0], y, p[2]], sc, c, s, 6, 0.7); luzCr(p[0], y + 2, p[2], 9 + sc * 5, c, 0.5) }
 }
@@ -359,7 +360,7 @@ pushP('tuft', K.tuft(4, ['#6C86C8', '#E8F4FF'], 6, 0.62).mesh(), 'grass')
 { const f = K.tuft(9, ['#4F8FA8', '#CFE9F4'], 3, 0.45); for (let i = 0; i < 3; i++) { const a = i * 2.1, x = Math.cos(a) * 0.16, z = Math.sin(a) * 0.16, h = 0.42 + i * 0.1; f.set(mt('#5FA8A0', 0.6, 0, 1)); f.tri([x - 0.015, 0, z], [x + 0.015, 0, z], [x, h, z]); const col = ['#FF8FD0', '#8FE8FF', '#FFD27A'][i]; for (let k = 0; k < 5; k++) { const b = k * 1.257, b2 = b + 0.55; f.set(mt(col, 0.5, 0, 1)); f.tri([x, h, z], [x + Math.cos(b2) * 0.17, h + 0.06, z + Math.sin(b2) * 0.17], [x + Math.cos(b) * 0.17, h + 0.06, z + Math.sin(b) * 0.17]) } } pushP('flower', f.mesh(), 'grass') }
 
 // ---------- horneado ----------
-log('sólidos'); const solid = simplify(g.mesh(), 0.2, 0.00003, { colW: 1, nW: 0.025 }), tx = [...txt.values()].map(q => q.mesh()), ramps = rd.ramps.mesh(), nh = simplify(g3.mesh(), 0.55, 0.00006, { colW: 0.3, nW: 0.05 }); log(`sólidos ${solid.idx.length / 3} nieve/hielo ${nh.idx.length / 3} cascadas+agujas ${hielo.reduce((a, m) => a + m.idx.length / 3, 0)}`)
+log('sólidos'); const solid = simplify(g.mesh(), 0.2, 0.00003, { colW: 1, nW: 0.025 }), tx = [...txt.values()].map(q => q.mesh()), ramps = chapaRampas(tr, C.blue, C.mango).mesh(), nh = simplify(g3.mesh(), 0.55, 0.00006, { colW: 0.3, nW: 0.05 }); log(`sólidos ${solid.idx.length / 3} nieve/hielo ${nh.idx.length / 3} cascadas+agujas ${hielo.reduce((a, m) => a + m.idx.length / 3, 0)}`)
 const cvm = mergeMesh([cav.talla.mesh(), cav.liso.mesh()]); log('cueva tris ' + cvm.idx.length / 3)
 const ice = mergeMesh([isl, nh, ...hielo]), roadM = rd.road.mesh
 log('AO'); await bakeAOP([ice, cvm, solid, ramps, roadM], [ice, cvm, solid, ramps, roadM], { rays: quick ? 6 : 40, dist: 15, pow: 1.1, bias: 0.06 }); log('AO listo')

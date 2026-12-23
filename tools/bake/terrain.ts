@@ -41,6 +41,22 @@ export function field(tr: Track, o: TerrOpt): Field {
   return F
 }
 
+/** Baja el terreno donde se metería en la calzada: junto a un peralte, el suelo va siempre por debajo del borde de la pista. */
+export function capRoad(tr: Track, F: Field, H: Float32Array, m0 = 0.6) {
+  for (let q = 0; q < H.length; q++) {
+    const d = F.D[q]; if (d > 7) continue
+    const x = F.x0 + (q % F.nx) * F.c, z = F.z0 + Math.floor(q / F.nx) * F.c; let cap = 1e9
+    // todos los puntos de pista a mano, no solo el más cercano: en curvas cerradas el de al lado puede ir más bajo
+    for (let a = -9; a <= 9; a++) {
+      const k = tr.idx(F.S[q] + a), p = k * 3; if (!tr.solid[k]) continue
+      const dx = x - tr.P[p], dz = z - tr.P[p + 2], fl = Math.hypot(tr.F[p], tr.F[p + 2]) || 1, al = Math.abs((dx * tr.F[p] + dz * tr.F[p + 2]) / fl); if (al > 3) continue
+      const rl2 = tr.R[p] ** 2 + tr.R[p + 2] ** 2 || 1, la = (dx * tr.R[p] + dz * tr.R[p + 2]) / rl2, lim = la > 0 ? tr.limR(k) : tr.limL(k), out = Math.max(0, Math.abs(la) - lim), e = la > 0 ? Math.min(la, lim + 0.5) : Math.max(la, -lim - 0.5)
+      cap = Math.min(cap, tr.P[p + 1] + tr.R[p + 1] * e - m0 - Math.abs(tr.R[p + 1]) * 1.7 + Math.max(0, out - 1.4) * 0.95)
+    }
+    if (H[q] > cap) H[q] = cap
+  }
+}
+
 export interface IslandOpt { cell: number; yLo: number; yHi: number; /** <0 = tierra */ mask: (x: number, z: number) => number; H: (x: number, z: number) => number; thick: (x: number, z: number, ind: number) => number; strata: number; ledge: number; paint: Paint; rough?: number }
 export function island(F: Field, o: IslandOpt): Mesh {
   const lay = new Map<number, number>(); const h1 = (k: number) => { let v = lay.get(k); if (v === undefined) { const s = Math.sin(k * 127.1 + 3.7) * 43758.5453; v = s - Math.floor(s); lay.set(k, v) } return v }

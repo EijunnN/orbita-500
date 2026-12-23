@@ -74,6 +74,20 @@ export function buildRoad(tr: Track, st: RoadStyle): { road: Part; solid: G; fen
   const pm: Mesh = { pos: new Float32Array(pp), nor: new Float32Array(pn), col: new Uint8Array(pp.length / 3 * 4).fill(255), mat: new Uint8Array(pp.length / 3 * 4), idx: new Uint32Array(pi) }
   return { road, solid: g, fence: null, pads: { name: 'pads', mat: 'pad', mesh: pm, extra: { name: 'aPad', size: 4, data: new Float32Array(pe) } }, ramps: rg }
 }
+/** Rampas sueltas: chapa de color con galones que apuntan hacia arriba y cantos rayados. (A cuadros amarillos y negros parecían una barrera.) */
+export function chapaRampas(tr: Track, plate: string, chev: string): G {
+  const q = new G(); q.crease = 0.5
+  for (const r of tr.ramps) {
+    const N = 14, pt = (t: number, l: number, h = 0): V3 => { const s = r.s0 + r.len * t - (t >= 1 ? 0.02 : 0); return at(tr, s, r.lat + l * r.hw, tr.surfH(s, r.lat) + h) }
+    const strip = (a: number, b: number, h: number) => { for (let i = 0; i < N; i++) { const t = i / N, u = (i + 1) / N; q.quad(pt(t, a, h), pt(t, b, h), pt(u, b, h), pt(u, a, h)) } }
+    q.set(PANEL(plate, 0.4)); strip(-1, 1, 0.03); q.set(P(C.cream, 0.4)); strip(-1, -0.93, 0.045); strip(0.93, 1, 0.045)
+    q.set(mt(chev, 0.45, 0, 0.3, DET.PAINT)); for (let k = 0; k < 4; k++) { const t0 = 0.1 + k * 0.22, w = 0.1, dp = 0.09, M = 4; for (const s of [-1, 1]) for (let j = 0; j < M; j++) { const a = j / M * 0.64, b = (j + 1) / M * 0.64, y = (l: number) => t0 + dp * (1 - l / 0.64), v = [pt(y(a), s * a, 0.055), pt(y(b), s * b, 0.055), pt(y(b) + w, s * b, 0.055), pt(y(a) + w, s * a, 0.055)]; if (s > 0) q.quad(v[0], v[1], v[2], v[3]); else q.quad(v[1], v[0], v[3], v[2]) } }
+    // costados: aquí sí, rayas de peligro, porque son pared
+    for (const s of [-1, 1]) for (let i = 0; i < N; i++) { const t = i / N, u = (i + 1) / N, bs = (k: number): V3 => at(tr, r.s0 + r.len * k, r.lat + s * (r.hw + 0.12), 0), v: V3[] = [bs(t), pt(t, s, 0.03), pt(u, s, 0.03), bs(u)]; q.set(i % 2 ? P(C.ink, 0.45) : P(C.mango, 0.45)); q.poly(s < 0 ? v : v.reverse()) }
+    q.set(PANEL(C.ink)); const e = r.s0 + r.len, A = at(tr, e, r.lat - r.hw, 0), B = at(tr, e, r.lat + r.hw, 0); q.quad(B, A, pt(1, -1, 0.03), pt(1, 1, 0.03))
+  }
+  return q
+}
 /** malla de seguridad curva por fuera del muro: postes al sólido y malla a un parche con alfa */
 export function buildFence(tr: Track, g: G, ranges: { s0: number; s1: number; side: number }[], H = 4.2, c = '#DAD6CC'): Part {
   const pos: number[] = [], nor: number[] = [], ex: number[] = [], idx: number[] = []

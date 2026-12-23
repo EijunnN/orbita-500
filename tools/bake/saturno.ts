@@ -1,6 +1,6 @@
 import { getTrack } from '../../shared/tracks'
-import { field, island, sample } from './terrain'
-import { buildRoad, buildFence, wallDecals, Decals, frameAt, uprightAt, at, type RoadStyle } from '../geo/road'
+import { capRoad, field, island, sample } from './terrain'
+import { buildRoad, chapaRampas, buildFence, wallDecals, Decals, frameAt, uprightAt, at, type RoadStyle } from '../geo/road'
 import { G, mt, hex, mixc, T, S, RY, RX, RZ, mul, xf, type V3, type M4, type Mesh, mergeMesh, I4 } from '../geo/builder'
 import * as K from '../geo/kit'
 import { C, P, PANEL, METAL, CONC, GLOW } from '../geo/kit'
@@ -52,6 +52,7 @@ for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) {
   for (const e of llegadas) { const a = -((x - e.p[0]) * e.f[0] + (z - e.p[2]) * e.f[1]), b = Math.abs((x - e.p[0]) * e.r[0] + (z - e.p[2]) * e.r[1]); if (a > -3 && a < 26 && b < e.w + 12) h = Math.min(h, lerp(h, e.p[1] - 7.2 - a * .22 + fbm(x * .16, 8, z * .16, 2) * .9, ss(-1, 1.6, a) * ss(e.w + 10, e.w + 2, b))) }
   Hf[q] = h
 }
+capRoad(tr, F, Hf)
 const H = (x: number, z: number) => sample(F, Hf, x, z)
 const mask = (x: number, z: number) => { const d = sample(F, F.D, x, z), ins = sample(F, F.In, x, z); const n = fbm(x * 0.017, 4, z * 0.017, 3) * 15; const o = lerp(d - 54 + n, -20 - d * 0.3, ss(0.35, 0.65, ins)); return smax(o, -canyon(x, z), 6) }
 
@@ -239,7 +240,7 @@ pushP('tuft', K.tuft(4, ['#458430', '#A9CB52'], 7, 0.62).mesh(), 'grass')
 { const f = K.tuft(9, ['#4E8F2C', '#9CCB4A'], 4, 0.5); const Rf = rng(5); for (let i = 0; i < 3; i++) { const a = i * 2.1, x = Math.cos(a) * 0.16, z = Math.sin(a) * 0.16, h = 0.5 + i * 0.09; f.set(mt('#5C9A33', 0.6, 0, 1)); f.tri([x - 0.015, 0, z], [x + 0.015, 0, z], [x, h, z]); const col = ['#FF7DA8', '#FFB01F', '#FFF3D6'][i]; for (let k = 0; k < 5; k++) { const b = k * 1.257, b2 = b + 0.55; f.set(mt(col, 0.5, 0, 1)); f.tri([x, h, z], [x + Math.cos(b2) * 0.15, h + 0.04, z + Math.sin(b2) * 0.15], [x + Math.cos(b) * 0.15, h + 0.04, z + Math.sin(b) * 0.15]) } } pushP('flower', f.mesh(), 'grass') }
 
 // ---------- horneado ----------
-log('sólidos'); const solid = g.mesh(), ramps = rd.ramps.mesh(); log('sólidos tris ' + solid.idx.length / 3)
+log('sólidos'); const solid = g.mesh(), ramps = chapaRampas(tr, C.teal, C.mango).mesh(); log('sólidos tris ' + solid.idx.length / 3)
 const roadM = rd.road.mesh, rzM = rz.mesh(); for (let i = 3; i < rzM.col.length; i += 4) rzM.col[i] = 215; log('AO')
 // arboles como oclusores baratos: discos
 await bakeAOP([isl, solid, ramps, roadM], [isl, solid, ramps, roadM], { rays: quick ? 16 : 40, dist: 16, pow: 1.15, bias: 0.06 }); log('AO listo')
