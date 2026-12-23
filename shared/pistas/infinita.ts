@@ -29,6 +29,6 @@ export const borrador: Seg[] = [
   { len: 50, w: 21, surf: V, zone: 'meta' },
 ]
 export const infinita: TrackDef = {
-  id: 'infinita', free: true, defW: 20, start: { x: 0, y: 0, z: 0, heading: 0 },
+  id: 'infinita', atajos: [{ s0: 464, l0: 1, s1: 1100, l1: -1, junta: 94, tenso: 1.2, turbo: [.2, .33, .46, .6, .76], abierto: [.4, .6] }, { s0: 1616, l0: -1, s1: 2384, l1: -1, junta: 94, tenso: .8, turbo: [.12, .22, .32, .42, .52, .62, .72, .82] }], free: true, defW: 20, start: { x: 0, y: 0, z: 0, heading: 0 },
   segs: borrador.map((s, i) => { const c = cierre[i]; return c ? { ...s, len: c[0], turn: c[1], pitch: c[2], roll: c[3] } : s }),
 }

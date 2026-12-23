@@ -40,6 +40,14 @@ Salida con turbo (acelerar justo en el 1), derrape con 3 niveles de carga (azul,
 trucos en el aire (pulsar derrape al saltar; al aterrizar dan turbo), tuercas (0-10, más velocidad punta), pads de turbo.
 Un solo botón (derrape) = salto corto + truco + derrape.
 
+### Destrucción (`shared/ruina.ts`, `client/render/ruina.ts`)
+El espacio se parte en celdas de Voronoi con la misma función en JS y en GLSL. Un `Golpe` {posición, radio, fuerza, segundo, duración, tipo} lo numera la sala y lo reparte: con la lista de golpes y el reloj de carrera, todos los clientes y los bots ven los mismos agujeros sin mandar ni un trozo. Los sombreadores descartan lo que cae en celda rota y los trozos se recortan de la malla original, con sus colores; el interior lo pone `Theme.ruina`.
+Rompen: cometa, plasma, disco (agrieta el muro en cada rebote), singularidad, la estela del modo cometa, el pulso y los choques fuertes. Se rehace en 10–20 s. `k.firmeT`: recién reaparecido, los agujeros te sostienen. `RuinaVista.ensayo()` compila y reserva todo en la pantalla de carga para que el primer golpe no dé tirón.
+
+### Atajos (`shared/atajo.ts`, `client/render/atajos.ts`)
+Un `Atajo` es un `Track` abierto que sale en Y de la pista y vuelve a fundirse con ella. En las dos juntas va pegado y en el mismo plano; lo único que lo separa es el muro de siempre, que hay que reventar (turbo, modo cometa o > `ROMPE` m/s). `k.rama` dice por dónde se va (-1 = pista) y `k.rs` la posición en el atajo; `k.s` sigue siendo la de la pista, para puestos y vueltas. `k.lat` y `k.h` se miden en la vía actual: **quien compare dos cosas por `lat` tiene que comprobar antes que van por la misma rama** (`Track.via`, `Track.comun`). Karts y objetos mandan su rama por red.
+`despeja()` aparta al cargar el decorado que estorba y hunde el terreno.
+
 ## Arquitectura
 - `shared/` simulación pura TS (sin DOM ni three): pistas, física, objetos, bots, `Room`, protocolo. La usan cliente y servidor.
 - `client/` render three.js (WebGL2, pipeline propio), entrada, UI en DOM, audio WebAudio.

@@ -14,6 +14,10 @@ Carreras de karts en el espacio, en el navegador: rampas gigantes, trompos y mor
 
 Mantén el derrape para cargar uno de tres turbos. En un salto, mantén el mismo botón y el kart gira libre hacia donde apuntes (adelante, atrás, a los lados o en diagonal; en el táctil, moviendo el volante también arriba y abajo). Suelta para enderezarlo. Cada vuelta entera suma y al caer te la pagan en turbo; si aterrizas muy torcido, vale un nivel menos.
 
+**Todo se rompe.** Un cometa, un charco de plasma, un disco, una singularidad o un buen trompazo contra el muro arrancan trozos de la propia pista, del muro y del decorado, y el agujero es de verdad: si no lo esquivas o lo saltas, te caes. Al cabo de diez o veinte segundos los mismos trozos vuelven volando a su sitio.
+
+**Atajos.** En cada circuito hay un tramo de muro señalado con flechas y un letrero «ATAJO» (dos en la Cinta Infinita). Pisa el turbo que hay justo antes y embístelo: el muro revienta como una cremallera y entras en una segunda cinta que ahorra más o menos un segundo. Sin turbo, rebotas. Mientras el muro no se rehace, el paso está abierto para todos.
+
 ## Desarrollo
 
 ```sh

@@ -23,7 +23,7 @@ export function modeView(c: Ctx): View {
     ['Contrarreloj', 'Tú, la pista y el crono. Sin objetos ni excusas.', () => solo('trial')],
     ['En línea', 'Hasta ocho pilotos, con amigos o con quien aparezca.', () => { c.flow.mode = 'online'; c.go('online') }],
     ['Ajustes', 'Imagen, sonido y control.', () => { c.flow.optFrom = 'mode'; c.go('settings') }],
-    ['Cómo se juega', 'Los controles y los cuatro trucos que ganan carreras.', () => { c.flow.optFrom = 'mode'; c.go('howto') }],
+    ['Cómo se juega', 'Los controles y los seis trucos que ganan carreras.', () => { c.flow.optFrom = 'mode'; c.go('howto') }],
   ]
   const solo = (m: 'gp' | 'quick' | 'trial') => { c.flow.mode = m; c.flow.driverFrom = 'mode'; c.go('driver') }
   defs.forEach(([l, d, f], i) => {

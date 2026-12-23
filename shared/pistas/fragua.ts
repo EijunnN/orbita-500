@@ -1,6 +1,6 @@
 import { type TrackDef, EDGE_OPEN as O, EDGE_WALL as X, SURF_METAL } from '../track'
 export const fragua: TrackDef = {
-  id: 'fragua', defW: 17, start: { x: 0, y: 0, z: 0, heading: 90 },
+  id: 'fragua', atajos: [{ s0: 94, l0: 1, s1: 754, l1: -1, alto: 14, turbo: [.18, .36, .5, .76], rampa: [.58] }], defW: 17, start: { x: 0, y: 0, z: 0, heading: 90 },
   segs: [
     { len: 104, w: 18, sl: 2.5, sr: 1.5, zone: 'meta', f: [{ t: 'nuts', at: 0.42, n: 6, lat: 4 }] },
     { len: 118, turn: 95, bank: 24, w: 18, sl: 2, sr: 1, dy: 1, zone: 'horno', f: [{ t: 'items', at: 0.3, n: 5 }, { t: 'boost', at: 0.72, lat: -4.5, w: 5 }] },

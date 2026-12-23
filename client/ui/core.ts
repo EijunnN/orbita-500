@@ -44,10 +44,10 @@ export function fmt(ms: number): string {
 }
 
 /** Contorno 0..1 → atributo d en caja 100x100 */
-export function outlinePath(p: Float32Array): string {
+export function outlinePath(p: Float32Array, abierto = false): string {
   let s = ''
   for (let i = 0; i + 1 < p.length; i += 2) s += `${i ? 'L' : 'M'}${(p[i] * 100).toFixed(1)} ${(p[i + 1] * 100).toFixed(1)}`
-  return s ? s + 'Z' : ''
+  return s ? s + (abierto ? '' : 'Z') : ''
 }
 
 interface Bind { /** enfocarlo ya lo elige: con el ratón hace falta clic, pasar por encima no cuenta */ pick?: boolean; ok?: () => void; adj?: (d: 1 | -1) => void; focus?: () => void }

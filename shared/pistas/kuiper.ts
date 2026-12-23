@@ -1,7 +1,7 @@
 import { type TrackDef, EDGE_OPEN as O, EDGE_WALL as X, SURF_GLASS, SURF_METAL } from '../track'
 // Neón Kuiper: gran avenida, túnel de vidrio, salto entre rascacielos, azotea, espiral a la Torre 500, mercado, sacacorchos y salto del anillo
 export const kuiper: TrackDef = {
-  id: 'kuiper', defW: 17, start: { x: 0, y: 0, z: 0, heading: 90 },
+  id: 'kuiper', atajos: [{ s0: 848, l0: 1, s1: 1592, l1: -1, alto: 13, junta: 94, tenso: .8, turbo: [.12, .2, .28, .36, .44, .52, .6, .68, .76, .84] }], defW: 17, start: { x: 0, y: 0, z: 0, heading: 90 },
   segs: [
     { len: 84, w: 19, sl: 1, sr: 1, zone: 'meta', f: [{ t: 'nuts', at: 0.5, n: 6, lat: 3.5 }] },
     { len: 132, turn: 90, bank: 23, w: 18, zone: 'avenida', f: [{ t: 'items', at: 0.62, n: 5 }] },

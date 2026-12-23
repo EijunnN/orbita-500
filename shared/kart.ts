@@ -1,6 +1,7 @@
 // Física arcade del kart. Pura, determinista, sin asignaciones por tick. La usan cliente (kart propio) y sala (bots).
 import { CHARS, KARTS, type Input, type Loadout } from './types'
 import { Track, type Frame, EDGE_WALL, SURF_ICE } from './track'
+import type { Atajo } from './atajo'
 import { type Golpe, golpe, type Ruina } from './ruina'
 
 export const DT = 1 / 60
@@ -14,7 +15,7 @@ const DRIFT_BOOST = [0.65, 1.15, 1.9]
 export const RAD = 1.05
 
 /** Eventos locales (sonido, partículas, HUD) */
-export const EV = { HOP: 1, LAND: 2, TRICK: 3, TRICK_LAND: 4, BOOST: 5, PAD: 6, CHARGE: 7, WALL: 8, FALL: 9, RESPAWN: 10, NUT: 11, BOX: 12, DRIFT_START: 13, DRIFT_END: 14, JUMP: 15, BUMP: 16, HIT: 17, LAP: 18, HAZARD: 19 } as const
+export const EV = { HOP: 1, LAND: 2, TRICK: 3, TRICK_LAND: 4, BOOST: 5, PAD: 6, CHARGE: 7, WALL: 8, FALL: 9, RESPAWN: 10, NUT: 11, BOX: 12, DRIFT_START: 13, DRIFT_END: 14, JUMP: 15, BUMP: 16, HIT: 17, LAP: 18, HAZARD: 19, ATAJO: 20 } as const
 export const BK = { DRIFT1: 1, DRIFT2: 2, DRIFT3: 3, TRICK: 4, PAD: 5, DRAFT: 6, NITRO: 7, START: 8, COMET: 9 } as const
 
 export interface Kart {
@@ -51,6 +52,8 @@ export interface Kart {
   vmax: number; acc: number; turn: number; mass: number
   padCd: number; wrongT: number
   pullX: number; pullY: number; pullZ: number
+  rama: number; rs: number                    // atajo en el que está (-1: la pista) y su posición en él
+  atajoT: number
   firmeT: number                              // recién reaparecido: los agujeros lo sostienen
   fuera: boolean                              // salió por un muro roto: los muros ya no lo retienen
 }
@@ -73,7 +76,7 @@ export function makeKart(slot: number, load: Loadout): Kart {
     ground: true, air: 0, airPeak: 0, steer: 0, drift: 0, driftT: 0, driftLv: 0, driftYaw: 0, boostT: 0, boostPow: 0, boostKind: 0,
     trick: 0, trickT: 0, trickId: 0, spinT: 0, spinKind: 0, invT: 0, shrinkT: 0, shield: 0, cometT: 0, nuts: 0, fallT: 0, respT: 0, draft: 0,
     locked: true, hopBuf: 0, driftHeld: false, flipBuf: 0, flipX: 0, flipY: 0, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0, flA: 0, speed: 0, scrape: 0, scrapeSide: 0, offroad: false,
-    vmax: st.vmax, acc: st.acc, turn: st.turn, mass: st.mass, padCd: 0, wrongT: 0, pullX: 0, pullY: 0, pullZ: 0, fuera: false, firmeT: 0,
+    vmax: st.vmax, acc: st.acc, turn: st.turn, mass: st.mass, padCd: 0, wrongT: 0, pullX: 0, pullY: 0, pullZ: 0, fuera: false, firmeT: 0, rama: -1, rs: 0, atajoT: 0,
   }
 }
 
@@ -83,7 +86,7 @@ export function placeKart(k: Kart, tr: Track, s: number, lat: number, h = 0) {
   tr.at(s, f); h += tr.surfH(s, lat)
   k.x = f.px + f.rx * lat + f.ux * h; k.y = f.py + f.ry * lat + f.uy * h; k.z = f.pz + f.rz * lat + f.uz * h
   k.dx = f.fx; k.dy = f.fy; k.dz = f.fz; k.ux = f.ux; k.uy = f.uy; k.uz = f.uz
-  k.vx = k.vy = k.vz = 0; k.s = tr.wrap(s); k.lat = lat; k.h = h; k.ground = h < 0.01; k.air = 0
+  k.vx = k.vy = k.vz = 0; k.s = tr.wrap(s); k.lat = lat; k.h = h; k.ground = h < 0.01; k.air = 0; k.rama = -1
 }
 /** parrilla: 2 filas escalonadas detrás de la línea */
 export function gridSlot(tr: Track, i: number) { return { s: tr.length - 7 - i * 5.2, lat: (i % 2 ? 1 : -1) * 3.4 } }
@@ -109,13 +112,13 @@ export function hitKart(k: Kart, kind: number, on: Listener): boolean {
 export type Listener = (ev: number, k: Kart, a: number) => void
 const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v
 
-export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT, ru?: Ruina) {
+export function stepKart(k: Kart, inp: Input, main: Track, on: Listener, dt = DT, ru?: Ruina) {
   // temporizadores
   if (k.invT > 0) k.invT -= dt; if (k.shrinkT > 0) k.shrinkT -= dt; if (k.shield > 0) k.shield -= dt; if (k.padCd > 0) k.padCd -= dt
   if (k.cometT > 0) k.cometT -= dt
   if (k.boostT > 0) { k.boostT -= dt; if (k.boostT <= 0) k.boostPow = 0 }
   if (k.respT > 0) {                                                      // reaparición: baja suave
-    k.respT -= dt; tr.at(k.s, f); const h = Math.max(0, k.respT - 0.35) * 5
+    k.respT -= dt; main.at(k.s, f); const h = Math.max(0, k.respT - 0.35) * 5
     k.x = f.px + f.rx * k.lat + f.ux * h; k.y = f.py + f.ry * k.lat + f.uy * h; k.z = f.pz + f.rz * k.lat + f.uz * h
     k.vx = k.vy = k.vz = 0; k.speed = 0; k.h = h; k.ground = k.respT <= 0
     k.ux = f.ux; k.uy = f.uy; k.uz = f.uz; k.dx = f.fx; k.dy = f.fy; k.dz = f.fz
@@ -126,10 +129,29 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT, 
   if (k.firmeT > 0) k.firmeT -= dt
   const comet = k.cometT > 0
 
-  const ns = tr.project(k.x, k.y, k.z, k.s), ds = tr.delta(k.s, ns); k.prog += ds; k.s = ns
-  tr.at(ns, f); const i = tr.idx(ns)
-  let ox = k.x - f.px, oy = k.y - f.py, oz = k.z - f.pz
-  let lat = ox * f.rx + oy * f.ry + oz * f.rz, hc = ox * f.ux + oy * f.uy + oz * f.uz
+  // sobre la pista o sobre un atajo: el resto de la física no distingue
+  let ra: Atajo | null = k.rama < 0 ? null : main.atajos[k.rama] ?? null, tr: Track = ra ?? main, ns = tr.project(k.x, k.y, k.z, ra ? k.rs : k.s), i = 0, lat = 0, hc = 0
+  const situa = () => {
+    const ms = ra ? main.wrap(ra.principal(ns)) : ns; k.prog += main.delta(k.s, ms); k.s = ms; if (ra) k.rs = ns
+    tr.at(ns, f); i = tr.idx(ns); const x = k.x - f.px, y = k.y - f.py, z = k.z - f.pz; lat = x * f.rx + y * f.ry + z * f.rz; hc = x * f.ux + y * f.uy + z * f.uz
+  }
+  situa()
+  if (k.atajoT > 0) k.atajoT -= dt
+  if (ra) {                                                                 // vuelta a la pista: por la junta de salida (o arrepintiéndose en la de entrada)
+    const j = ra.junta(ns); if (j >= 0) {
+      const ms = main.project(k.x, k.y, k.z, k.s), sd = ra.lado(j), q = main.idx(ms); main.at(ms, f2); const l = ((k.x - f2.px) * f2.rx + (k.y - f2.py) * f2.ry + (k.z - f2.pz) * f2.rz) * sd - (sd < 0 ? main.limL(q) : main.limR(q)), h = (k.x - f2.px) * f2.ux + (k.y - f2.py) * f2.uy + (k.z - f2.pz) * f2.uz
+      if (Math.abs(h) < 5) {
+        if (l < 2.9 && k.atajoT <= 0 && !hueco(ru, f2, sd * ((sd < 0 ? main.limL(q) : main.limR(q)) + 1.1), 0.95)) { k.atajoT = 0.45; on(EV.ATAJO, k, ra.i * 2 + j) }
+        if (l < (j ? -1.7 : -2.5)) { ra = null; tr = main; k.rama = -1; k.firmeT = Math.max(k.firmeT, 0.5); ns = ms; situa() }
+      }
+    }
+  } else if (main.atajos.length && hc < 3.2 && hc > -1 && k.fallT <= 0) for (const a of main.atajos) {      // entrada: contra el muro, en la junta
+    let j = 0, rs = a.desde(ns, 0); if (rs < 0) { j = 1; rs = a.desde(ns, 1) } if (rs < 0) continue
+    const sd = a.lado(j), lim = sd < 0 ? main.limL(i) : main.limR(i); if (lat * sd < lim - 0.97) continue
+    const abierto = (hueco(ru, f, sd * (lim + 1.1), 0.95) || hueco(ru, f, sd * (lim + 1.1), 0.5))
+    if (!abierto) { if (j || !(k.boostT > 0 || comet || k.speed > ROMPE)) continue; on(EV.ATAJO, k, a.i * 2); addBoost(k, 1.15, 1.1, BK.PAD, on) }
+    ra = a; tr = a; k.rama = a.i; k.fuera = false; k.firmeT = Math.max(k.firmeT, 0.7); k.atajoT = 0.6; ns = a.project(k.x, k.y, k.z, rs); k.drift = 0; k.driftLv = 0; k.driftT = 0; situa(); break
+  }
   const solid = tr.solid[i] === 1, surf = tr.surf[i]
   const limL = tr.limL(i) - 0.95, limR = tr.limR(i) - 0.95
   let openL = !solid || tr.EL[i] !== EDGE_WALL, openR = !solid || tr.ER[i] !== EDGE_WALL, hoyo = false
@@ -179,7 +201,7 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT, 
     const d = tr.delta(g.s1, ns); if (d < -0.5 || d > 4) continue
     const vf = k.vx * f.fx + k.vy * f.fy + k.vz * f.fz, b = d + 0.9; k.x -= f.fx * b; k.y -= f.fy * b; k.z -= f.fz * b
     if (vf > 0) { on(EV.WALL, k, vf); const m = vf * 1.22; k.vx -= f.fx * m; k.vy -= f.fy * m; k.vz -= f.fz * m }
-    k.s = tr.wrap(g.s1 - 0.9); k.prog -= b; return
+    if (ra) k.rs = ra.wrap(g.s1 - 0.9); else k.s = tr.wrap(g.s1 - 0.9); k.prog -= b; return
   }
   // costados y trasera de las rampas sueltas: son pared si se llega por debajo de su altura
   if (solid) for (const r of tr.ramps) {
@@ -337,7 +359,7 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT, 
     k.speed = k.vx * k.dx + k.vy * k.dy + k.vz * k.dz
     // caída
     if (hc < -9 || (hc < -2.5 && solid && !inside) || (hc < -2.6 && hoyo)) { if (k.fallT <= 0) { k.fallT = 0.0001; on(EV.FALL, k, 0) } }
-    if (k.fallT > 0) { k.fallT += dt; if (k.fallT > 0.95 || hc < -60) respawn(k, tr, on, ru) }
+    if (k.fallT > 0) { k.fallT += dt; if (k.fallT > 0.95 || hc < -60) respawn(k, main, on, ru) }
   }
   // singularidad
   if (k.pullX || k.pullY || k.pullZ) { k.vx += k.pullX * dt; k.vy += k.pullY * dt; k.vz += k.pullZ * dt; k.pullX = k.pullY = k.pullZ = 0 }
@@ -347,7 +369,11 @@ export function stepKart(k: Kart, inp: Input, tr: Track, on: Listener, dt = DT, 
   // tuercas del circuito: las recoge quien llama (depende de su estado local)
 }
 
+/** velocidad a la que un kart revienta el muro de un atajo sin necesidad de turbo */
+export const ROMPE = 47
+const f2: Frame = Track.frame(), hueco = (ru: Ruina | undefined, f: Frame, la: number, h: number) => !!ru && ru.hueco(f.px + f.rx * la + f.ux * h, f.py + f.ry * la + f.uy * h, f.pz + f.rz * la + f.uz * h)
 export function respawn(k: Kart, tr: Track, on: Listener, ru?: Ruina) {
+  k.rama = -1
   // retrocede a suelo firme fuera de rampas y huecos
   let s = k.s; for (let n = 0; n < 400; n++) { const i = tr.idx(s), j = tr.idx(s + 10); if (tr.solid[i] && tr.solid[j] && (tr.def.free || Math.abs(tr.U[i * 3 + 1]) > 0.55) && !nearGap(tr, s)) { if (!ru?.zonas.length) break; const l = clamp(k.lat, -3, 3), c = [l, 0, -4.5, 4.5].find(q => firme(tr, ru, s, q)); if (c !== undefined) { k.lat = c; break } } s -= 2 }
   const d = tr.delta(k.s, s); k.prog += d; k.s = tr.wrap(s); k.lat = clamp(k.lat, -3, 3)

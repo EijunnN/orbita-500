@@ -251,6 +251,7 @@ void main(){float a=max(vT.x,.004),f=vT.y,l=1./tan(min(a,3.0)*.5),t=uTime*.05;
 /** claraboyas de la cueva: se rellenan en extra() con lo que trae el .o5 */
 let CV: Record<string, THREE.IUniform> = {}
 export const glacial: Theme = {
+  atajo: { base: '#24364E', luz: '#FF8A1F', filo: '#7DE8FF' },
   ruina: { dentro: [.16,.34,.50], brasa: [.35,1.5,3.2] },
   mood: { sun: [0.3, 0.38, -1], sunCol: [2.5, 1.68, 1.02], ambUp: [0.44, 0.52, 0.68], ambHor: [0.41, 0.45, 0.58], ambDn: [0.27, 0.28, 0.42], fog: [0.1, 0.13, 0.31], fogSun: [1.35, 0.78, 0.46], fogP: [0.0016, -30, 0.012, 0.6], env: 0.95, exp: 0.92, sat: 1.12, con: 0.15, lift: [0.004, 0.006, 0.02], gain: [1, 0.995, 1], bloom: 0.06, vig: 0.28 },
   sky: { zen: [0.004, 0.007, 0.04], mid: [0.014, 0.022, 0.11], hor: [0.05, 0.08, 0.31], nad: [0.012, 0.01, 0.05], neb: [[0.02, 0.03, 0.16], [0.08, 0.05, 0.3], [0.02, 0.16, 0.3], [0.2, 0.12, 0.36]], nebAmt: 0.34, nebScale: 1.5, sunSize: 0.0024, sunCol: [3.4, 2.1, 1.1], stars: 0,

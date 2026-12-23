@@ -131,7 +131,7 @@ export function createUI(root: HTMLElement, host: GameHost): GameUI {
     setLoading: boot.load,
     setLobby(l: LobbyState) { ctx.lobby = l; ctx.flow.mode = 'online'; lobby.set(l); if (current === 'online') show('lobby') },
     setResults(r: Results) { ctx.results = r; if (current === 'results') results.set(r) },
-    hud(s: HudState) { if (current === 'race' && shown === 'race') { if (lastTrack < 0) { ctx.flow.mode = s.mode; lastTrack = 0; hud.setTrack(host.trackOutline(s.track)) } hud.frame(s) } },
+    hud(s: HudState) { if (current === 'race' && shown === 'race') { if (lastTrack < 0) { ctx.flow.mode = s.mode; lastTrack = 0; hud.setTrack(host.trackOutline(s.track), host.trackCuts?.(s.track)) } hud.frame(s) } },
     event(e: HudEvent) { if (shown === 'race') hud.event(e) },
   }
 }

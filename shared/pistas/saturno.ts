@@ -1,6 +1,6 @@
 import { type TrackDef, EDGE_OPEN as O, SURF_METAL } from '../track'
 export const saturno: TrackDef = {
-  id: 'saturno', defW: 17, start: { x: 0, y: 0, z: 0, heading: 90 },
+  id: 'saturno', atajos: [{ s0: 272, l0: -1, s1: 896, l1: 1, alto: 7, junta: 94, tenso: 1.2, turbo: [.2, .33, .46, .6, .76] }], defW: 17, start: { x: 0, y: 0, z: 0, heading: 90 },
   segs: [
     { len: 60, w: 18, sl: 5, sr: 1.5, bank: 5, turn: 7, zone: "meta", f: [{ t: "nuts", at: 0.5, n: 5, lat: 3 }] },
     { len: 50, bank: 7, turn: 7, zone: "meta" },

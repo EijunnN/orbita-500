@@ -1,6 +1,6 @@
 import { type TrackDef, EDGE_OPEN as O, SURF_ICE, SURF_METAL } from '../track'
 export const glacial: TrackDef = {
-  id: 'glacial', defW: 15, start: { x: 0, y: 0, z: 0, heading: 90 },
+  id: 'glacial', atajos: [{ s0: 752, l0: 1, s1: 1412, l1: -1, alto: 13, junta: 94, tenso: .8, turbo: [.12, .22, .32, .42, .52, .62, .72, .82] }], defW: 15, start: { x: 0, y: 0, z: 0, heading: 90 },
   segs: [
     { len: 84, w: 18, sl: 3, sr: 2, zone: 'meta', f: [{ t: 'nuts', at: 0.55, n: 5, lat: -3 }] },
     { len: 103, turn: 83, bank: 21, dy: -4, w: 18, sl: 2, zone: 'descenso', f: [{ t: 'items', at: 0.55, n: 5 }] },

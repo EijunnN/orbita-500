@@ -30,7 +30,7 @@ export interface Hud {
   el: HTMLElement
   frame(s: HudState): void
   event(e: HudEvent): void
-  setTrack(outline: Float32Array): void
+  setTrack(outline: Float32Array, cuts?: Float32Array[]): void
   reset(): void
 }
 
@@ -39,7 +39,7 @@ export function createHud(host: GameHost): Hud {
     <div class="tw"><div class="tw-h"><span class="tw-l">Vuelta <b>1</b><i>/3</i></span><span class="tw-c"><b class="c1">0</b><u>:</u><b class="c2">00</b><u>.</u><b class="c1">0</b></span></div><div class="tw-b"><div class="tw-p"></div><div class="tw-r"></div></div></div>
     <div class="pl"><b class="pl-n">1</b><span class="pl-o">º</span><span class="pl-t">/8</span></div>
     <div class="it"><div class="it-b"></div><div class="it-w"><div class="it-r">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 1].map(i => `<span>${itemIcon(i)}</span>`).join('')}</div><div class="it-i">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `<span>${itemIcon(i)}</span>`).join('')}</div></div><b class="it-c">3</b></div>
-    <div class="mp"><svg viewBox="0 0 100 100"><path class="m0"/><path class="m1"/></svg><div class="mp-k"></div></div>
+    <div class="mp"><svg viewBox="0 0 100 100"><path class="m0"/><path class="m2"/><path class="m1"/></svg><div class="mp-k"></div></div>
     <div class="nt">${icon('nut')}<b>0</b></div>
     <div class="sp"><div class="sp-x"></div><div class="sp-a"><svg class="sp-s" viewBox="0 0 200 100"></svg><div class="sp-c"></div><svg class="sp-o" viewBox="0 0 200 100"></svg></div><div class="sp-h"></div><b class="sp-n">0</b><span class="sp-k">km/h</span></div>
     <div class="df"><span class="df-l">Rebufo</span><i><u></u></i></div><div class="lo"><div class="dr"><i class="d1"><u></u></i><i class="d2"><u></u></i><i class="d3"><u></u></i></div></div>
@@ -134,7 +134,7 @@ export function createHud(host: GameHost): Hud {
   const cm = $(el, '.cm'), cmS = cm.style, cmI = S('.cm-i')
   const ww = $(el, '.ww'), st = $(el, '.st'), stL = $$(el, '.st-l i'), stN = S('.st-n')
   const fps = $(el, '.fps'), fpsT = fps.firstChild as Text
-  const mk = $(el, '.mp-k'), m0 = $(el, '.m0'), m1 = $(el, '.m1')
+  const mk = $(el, '.mp-k'), m0 = $(el, '.m0'), m1 = $(el, '.m1'), m2 = $(el, '.m2')
 
   arcs($(el, '.sp-s'), $(el, '.sp-o'))
 
@@ -283,7 +283,7 @@ export function createHud(host: GameHost): Hud {
 
   return {
     el, frame,
-    setTrack(o) { const d = outlinePath(o); m0.setAttribute('d', d); m1.setAttribute('d', d) },
+    setTrack(o, c) { const d = outlinePath(o); m2.setAttribute('d', (c ?? []).map(q => outlinePath(q, true)).join('')); m0.setAttribute('d', d); m1.setAttribute('d', d) },
     reset() {
       // todo el HUD se pinta una vez, invisible, mientras aún tapa la carga: si no, el primer cartel cuesta un tirón
       if (!evCount.textContent) { for (const e of [evBand, evTrick, evCount, evLap]) e.querySelector('b.ev-t,b.eb-t')!.textContent = e === evCount ? '3' : '¡Mortal!'; for (const f of feed) f.innerHTML = `<span class="fd-p"></span>${icon('nut')}Adelantas a Rexa` }

@@ -445,7 +445,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .mp{position:absolute;right:calc(var(--sr) + .05rem);top:calc(var(--st) + 2.2rem);width:2.4rem;height:2.4rem;transform-origin:100% 0}
 .mp::before{content:"";position:absolute;inset:-.02rem -.05rem -.08rem;background:var(--ink);opacity:.5;transform:var(--k)}
 .mp svg{position:relative}.mp path{fill:none;stroke-linejoin:round;vector-effect:none}
-.m0{stroke:var(--ink);stroke-width:9.500}.m1{stroke:var(--cream);stroke-width:4.200}
+.m0{stroke:var(--ink);stroke-width:9.500}.m1{stroke:var(--cream);stroke-width:4.200}.m2{stroke:var(--mango);stroke-width:3;stroke-dasharray:5 3.500}
 .mp-k{position:absolute;inset:0;will-change:transform;contain:layout style size}
 .mp-k i{position:absolute;left:-.1rem;top:-.1rem;width:.2rem;height:.2rem;border-radius:50%;box-shadow:0 0 0 .045rem var(--ink)}
 .mp-k i.me{left:-.15rem;top:-.15rem;width:.3rem;height:.3rem;z-index:2;box-shadow:0 0 0 .05rem var(--cream),0 0 0 .1rem var(--ink)}
@@ -653,7 +653,7 @@ background:var(--c) 0 0/calc(100% + .26rem) .11rem no-repeat,var(--c) 0 100%/cal
 .grid{left:.5rem;right:.4rem;width:auto;top:calc(var(--st) + 6.6rem);gap:.16rem .3rem}.gs{height:1.14rem}.gs:nth-child(even){top:.4rem}.g-f{width:.86rem;height:.86rem}.g-n b{font-size:.27rem;font-stretch:84%}.g-n small{font-size:.27rem;line-height:1.05}.gs{gap:.12rem;padding:0 .14rem 0 .06rem}.g-r{width:.36rem;height:.36rem}
 .lob-f{left:.44rem;right:.44rem;flex-wrap:wrap;gap:.18rem;justify-content:space-between}.lob-f .go{flex:1;order:3}.lob-w{font-size:.33rem}
 .set-w{padding-left:.6rem;padding-right:.5rem}.set-c{width:100%}.row{height:.9rem}
-.tabs{left:.4rem;right:.4rem;gap:.1rem}.tb{flex:1;padding:0!important;text-align:center!important;font-size:.28rem!important;font-stretch:90%!important}.sheet{bottom:auto;height:10.5rem}.tips{grid-template-columns:1fr;gap:.2rem}.pane{inset:.5rem .16rem .2rem}
+.tabs{left:.4rem;right:.4rem;gap:.1rem}.tb{flex:1;padding:0!important;text-align:center!important;font-size:.28rem!important;font-stretch:90%!important}.sheet{bottom:auto;height:10.5rem}.tips{grid-template-columns:1fr;gap:.2rem}.tips svg{width:33%}.sheet:has(.on .tips),.sheet:has(.pane:not([hidden]) .tips){height:13.4rem}.pane{inset:.5rem .16rem .2rem}
 .sheet:has(.pane:not([hidden])>svg){height:4rem}
 .res-h h1{font-size:.42rem}.res-me,.res.trial .res-me{top:calc(var(--st) + 1.4rem);left:.7rem;width:6.6rem;display:flex;align-items:flex-end;flex-wrap:wrap;gap:0 .3rem}.me-f{width:2.2rem;height:2.2rem;margin:0}.me-p{font-size:2.2rem;margin:0 0 .1rem -.5rem}.me-t{font-size:.8rem;margin:0 0 .1rem}
 .res-t,.res.trial .res-t{left:.44rem;right:.3rem;width:auto;top:calc(var(--st) + 4.6rem)}.rr{height:.8rem;font-size:.36rem;gap:.12rem}.rr-f{width:.8rem;height:.8rem}.rr-l,.rr-d{display:none}.rr-t{width:1.24rem}.rr-s{width:.76rem}.rr .rr-s{font-size:.34rem}.rr-p{width:.5rem;font-size:.38rem}.me-r{margin:.2rem 0 0}

@@ -16,6 +16,12 @@ No edites kit.ts, road.ts, pack.ts, mats.ts, world.ts, shaders.ts, sky.ts, track
 - El jugador quiere saltos **tipo NASCAR Rumble / Crash Nitro Kart: vuelos largos dando vueltas de campana en el aire**. Mínimo 2 vacíos grandes (2–3,5 s en el aire; `gap:true` precedido de rampa con `g` alta y seguido de recepción que baja, `grav` 0,72–0,85) y 2–3 `ramp` sueltas. Que las dos mitades del salto se vean espectaculares desde el aire: es el momento estrella.
 - Curvas amplias con peralte generoso, ancho 13–19, nunca un codo cerrado sin peralte. Tramos con nombre (`zone`) para colocar el decorado. 3–4 filas de cajas `items`, tuercas, turbos. 1–3 `hazard` móviles si aportan (el objeto visible lo pones en `extra`, posición con `tr.hazardLat(h, t)`).
 
+## Los atajos
+- `atajos: [{ s0, l0, s1, l1, alto, junta: 94, tenso, turbo, rampa, abierto }]`: empieza en `s0` por el lado `l0` (-1 izquierda, 1 derecha) y termina en `s1` por `l1`. No hay que volver a hornear.
+- Criterio: radio ≥ 42 m, cambios de rasante con radio ≥ 100 m (si no, el kart despega y pierde la dirección), pendiente ≤ 0,36, ahorro de 30–170 m y poco decorado en medio. Un turbo cada 60–70 m.
+- Tiene que ganar 0,7–1,8 s a quien va por la pista y no tirar a nadie: se mide con bots obligados a tomarlo.
+- Las pistas sin suelo (`free: true`, Cinta Infinita) llevan la gravedad pegada a la cinta y el cierre lo calcula `infinita.cierre.ts`.
+
 ## El horneado
 Sigue el patrón de `tools/bake/saturno.ts`: campo de terreno → isla/estructura con SDF + surface nets → calzada (`buildRoad`) → decorado con `G` (`tools/geo/builder.ts`) y `kit` → prototipos instanciados (`proto:nombre:parte`, con LOD `…1`) → AO horneada → `writeWorld`. Con `--quick` para iterar (segundos), horneado completo al final (que no pase de ~2 min).
 Piezas de `proto:` y `meta.inst`, `meta.crowd` (público), `meta.flags`, `meta.hoops` (aros del salto) ya las dibuja `world.ts`.

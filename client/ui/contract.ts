@@ -32,6 +32,8 @@ export interface GameHost {
   sfx(name: 'move' | 'ok' | 'back' | 'error' | 'whoosh' | 'start' | 'count' | 'go'): void
   /** Contorno del circuito, puntos 0..1 normalizados, para minimapas y tarjetas */
   trackOutline(track: number): Float32Array
+  /** atajos en la misma escala que el contorno */
+  trackCuts?(track: number): Float32Array[]
 }
 
 export interface GameUI {

@@ -93,6 +93,7 @@ export class Room {
         const k = s.kart, n = [m.x, m.y, m.z, m.r, m.p, m.m]; if (this.phase !== 'race' || s.brain || !n.every(v => typeof v === 'number' && isFinite(v)) || this.clock < s.golpeT || (m.x - k.x) ** 2 + (m.y - k.y) ** 2 + (m.z - k.z) ** 2 > 200) break
         s.golpeT = this.clock + 0.12; this.golpea(golpe(m.x, m.y, m.z, clamp(m.r, 1, 3.4), clamp(m.p, 0, 2.5), this.t, { m: clamp(m.m, 0, 9), k: m.k === 3 ? 3 : 2 })); break
       }
+      case 'atajo': if (!s.brain && this.clock >= s.golpeT - 0.1 && Number.isInteger(m.n)) { s.golpeT = this.clock + 0.2; this.abre(m.n, s.kart) } break
       case 'use': this.use(s, i, !!m.back); break
       case 'next': if (this.phase === 'results' && (this.solo || i === this.hostSlot())) this.next(); break
       case 'ping': this.send(s, { e: 'pong', t: m.t, now: this.t * 1000 }); break
@@ -113,7 +114,8 @@ export class Room {
     if (this.phase === 'race') s.prog += dp
     k.x = n.x; k.y = n.y; k.z = n.z; k.vx = n.vx; k.vy = n.vy; k.vz = n.vz; k.dx = n.dx; k.dy = n.dy; k.dz = n.dz; k.ux = n.ux; k.uy = n.uy; k.uz = n.uz
     s.prevS = k.s; k.s = this.tr.wrap(n.s); k.driftYaw = n.driftYaw; k.steer = n.steer; k.trickId = n.trickId; k.boostKind = n.boostKind; k.spinT = n.spinT; k.spinKind = n.spinKind; k.draft = n.draft; k.qx = n.qx; k.qy = n.qy; k.qz = n.qz; k.qw = n.qw
-    this.tr.at(k.s, this.f); const f = this.f; k.lat = (k.x - f.px) * f.rx + (k.y - f.py) * f.ry + (k.z - f.pz) * f.rz; k.h = (k.x - f.px) * f.ux + (k.y - f.py) * f.uy + (k.z - f.pz) * f.uz
+    k.rama = n.rama < this.tr.atajos.length ? n.rama : -1; const T = this.tr.via(k.rama); if (k.rama >= 0) k.rs = T.project(k.x, k.y, k.z, this.tr.atajos[k.rama].inversa(k.s))
+    T.at(k.rama < 0 ? k.s : k.rs, this.f); const f = this.f; k.lat = (k.x - f.px) * f.rx + (k.y - f.py) * f.ry + (k.z - f.pz) * f.rz; k.h = (k.x - f.px) * f.ux + (k.y - f.py) * f.uy + (k.z - f.pz) * f.uz
     k.speed = k.vx * k.dx + k.vy * k.dy + k.vz * k.dz
     s.flags = n.flags; k.invT = n.flags & FL.INV ? 0.1 : 0
     if (this.phase === 'race') this.progress(s, i, clamp(ct, this.t - 0.4, this.t))
@@ -122,7 +124,7 @@ export class Room {
   // ---------- fases ----------
   begin() {
     if (this.phase !== 'lobby' && this.phase !== 'results') return
-    this.phase = 'load'; this.phaseT = 0; this.tr = getTrack(this.track); this.ents.length = 0; this.pulses.length = 0; this.firstFin = -1; this.t = -99; this.ru.reset()
+    this.phase = 'load'; this.phaseT = 0; this.tr = getTrack(this.track); this.ents.length = 0; this.pulses.length = 0; this.firstFin = -1; this.t = -99; this.ru.reset(); this.crem.length = 0
     this.boxCd = new Float32Array(this.tr.boxes.length)
     // rellena con bots
     if (this.bots) {
@@ -169,6 +171,7 @@ export class Room {
     if (this.phase === 'results') { this.phaseT += dt; if (!this.solo && this.phaseT > 15) this.next(); return }
     // cuenta atrás / carrera
     this.t += dt; this.ru.t = this.t
+    while (this.crem.length && this.crem[0].t <= this.t) { const { g } = this.crem.shift()!; g.t = Math.round(this.t * 1000) / 1000; this.golpea(g) }
     if (this.phase === 'count' && this.t >= 0) { this.phase = 'race'; for (const s of this.slots) if (s.used) { s.kart.locked = false; if (s.brain && this.rand() < s.brain.skill * 0.9) addBoost(s.kart, 0.7 + this.rand() * 0.5, 0.9, BK.START, noop) } }
     this.stepBots(dt); this.stepItems(dt); this.rank()
     if (this.phase === 'race') this.checkEnd()
@@ -178,7 +181,13 @@ export class Room {
   /** rompe o agrieta una zona y lo cuenta a todos */
   golpea(g: Golpe) { this.ru.golpear(g); this.cast({ e: 'golpe', g }) }
   /** sucesos físicos de los bots que dejan huella en la pista */
-  private onBot = (ev: number, k: Kart, a: number) => { const g = this.phase === 'race' ? golpeDe(ev, k, a, this.t) : null; if (g) { const s = this.slots[k.slot]; if (this.clock >= s.golpeT) { s.golpeT = this.clock + 0.25; if (g.k === 3) g.p = Math.min(g.p, 0.6); this.golpea(g) } } }
+  private crem: { t: number; g: Golpe }[] = []
+  /** revienta el muro de una junta como una cremallera, desde donde está el kart hacia delante. n = atajo·2 + (0 entrada, 1 salida) */
+  private abre(n: number, k: Kart) {
+    const tr = this.tr, a = tr.atajos[n >> 1], j = n & 1; if (!a || this.phase !== 'race') return; const J = a.a.junta ?? 78, sd = a.lado(j), b = j ? a.s1 - J * 0.88 : a.s0 + J * 0.28, e = j ? a.s1 - J * 0.28 : a.s0 + J * 0.88, d0 = tr.delta(b, k.s); if (d0 < -30 || d0 > e - b + 30) return
+    for (let d = Math.max(0, d0 - 5), q = 0; d <= e - b; d += 2.6, q++) { const i = tr.idx(b + d), p = tr.point(b + d, sd * ((sd < 0 ? tr.limL(i) : tr.limR(i)) + 1.1), 2.5); if (this.ru.hueco(p.x, p.y, p.z)) continue; this.crem.push({ t: this.t + q * 0.022, g: golpe(p.x, p.y, p.z, 2.6, 3, 0, { k: 3, d: 20 }) }) }
+  }
+  private onBot = (ev: number, k: Kart, a: number) => { if (ev === EV.ATAJO) { this.abre(a, k); return } const g = this.phase === 'race' ? golpeDe(ev, k, a, this.t) : null; if (g) { const s = this.slots[k.slot]; if (this.clock >= s.golpeT) { s.golpeT = this.clock + 0.25; if (g.k === 3) g.p = Math.min(g.p, 0.6); this.golpea(g) } } }
   private stepBots(dt: number) {
     let lead = -1e9; for (const s of this.slots) if (s.used && !s.brain) lead = Math.max(lead, s.prog)
     for (let i = 0; i < MAX_KARTS; i++) {
@@ -271,8 +280,9 @@ export class Room {
     const k = s.kart, it = s.item; s.useCd = 0.25
     if (--s.count <= 0) s.item = 0
     this.send(s, { e: 'item', item: s.item, count: s.count, roll: 0 }); this.cast({ e: 'use', slot: i, item: it, back })
-    const spawn = (type: number, ds: number, vs: number, vl: number, h = 0.6) => { if (this.ents.length > 38) this.ents.shift(); const e: SEnt = { id: this.entId = (this.entId + 1) & 0xffff, type, owner: i, s: this.tr.wrap(k.s + ds), lat: k.lat, h, aux: 0, vs, vl, t: 0, target: -1, bounces: 0, arm: 0 }; this.ents.push(e); return e }
-    this.tr.at(k.s, this.f); const f = this.f, side = k.dx * f.rx + k.dy * f.ry + k.dz * f.rz
+    const T = this.tr.via(k.rama), ks = k.rama < 0 ? k.s : k.rs
+    const spawn = (type: number, ds: number, vs: number, vl: number, h = 0.6) => { if (this.ents.length > 38) this.ents.shift(); const e: SEnt = { rama: k.rama, id: this.entId = (this.entId + 1) & 0xffff, type, owner: i, s: T.wrap(ks + ds), lat: k.lat, h, aux: 0, vs, vl, t: 0, target: -1, bounces: 0, arm: 0 }; this.ents.push(e); return e }
+    T.at(ks, this.f); const f = this.f, side = k.dx * f.rx + k.dy * f.ry + k.dz * f.rz
     switch (it) {
       case ITEM.NITRO: case ITEM.NITRO3: if (s.brain) addBoost(k, 1.5, 1.2, BK.NITRO, noop); break
       case ITEM.DISCO: spawn(it, back ? -2.6 : 2.6, back ? -30 : 66, back ? 0 : side * 62); break
@@ -294,24 +304,27 @@ export class Room {
   private pull(k: Kart) { pullTo(k, this.ents, this.tr, this.g) }
 
   private stepItems(dt: number) {
-    const tr = this.tr
+    const main = this.tr, tr = main
     for (let i = 0; i < this.boxCd.length; i++) if (this.boxCd[i] > 0) this.boxCd[i] -= dt
     for (let j = 0; j < MAX_KARTS; j++) {
       const s = this.slots[j]; if (!s.used) continue
       if (s.roll > 0) s.roll -= dt; if (s.useCd > 0) s.useCd -= dt
       const k = s.kart
-      if (this.phase === 'race' && !s.fin) for (let i = 0; i < tr.boxes.length; i++) {
+      if (this.phase === 'race' && !s.fin && k.rama < 0) for (let i = 0; i < tr.boxes.length; i++) {
         if (this.boxCd[i] > 0) continue; const b = tr.boxes[i], d = tr.delta(b.s, k.s)
         if (d > -1.6 && d < 1.9 && Math.abs(b.lat - k.lat) < 1.75 && k.h < 2.6) { this.boxCd[i] = 2.6; this.cast({ e: 'box', i, slot: j }); if (!s.item) this.give(s) }
       }
-      if (s.comet > 0) for (let q = 0; q < MAX_KARTS; q++) if (q !== j && this.slots[q].used) { const o = this.slots[q].kart; if (Math.abs(tr.delta(o.s, k.s)) < 2.6 && Math.abs(o.lat - k.lat) < 2.4) this.damage(q, j, ITEM.MODO_COMETA, 2) }
+      if (s.comet > 0) for (let q = 0; q < MAX_KARTS; q++) if (q !== j && this.slots[q].used) { const o = this.slots[q].kart; if (o.rama === k.rama && Math.abs(tr.delta(o.s, k.s)) < 2.6 && Math.abs(o.lat - k.lat) < 2.4) this.damage(q, j, ITEM.MODO_COMETA, 2) }
       // el modo cometa va dejando la pista hecha trizas detrás
-      if (s.comet > 0 && this.phase === 'race' && k.h < 1.5 && (s.estela -= dt) <= 0) { s.estela = 0.13; const p = tr.point(k.s - 6.5, k.lat, -0.2); if (tr.solid[tr.idx(p.s)]) this.golpea(golpe(p.x, p.y, p.z, 2.3, 1.9, this.t, { d: 12, k: 2 })) }
+      if (s.comet > 0 && this.phase === 'race' && k.h < 1.5 && (s.estela -= dt) <= 0) { s.estela = 0.13; const T = tr.via(k.rama), p = T.point((k.rama < 0 ? k.s : k.rs) - 6.5, k.lat, -0.2); if (T.solid[T.idx(p.s)] && Math.abs(k.lat) < T.limR(T.idx(p.s)) + 1) this.golpea(golpe(p.x, p.y, p.z, 2.3, 1.9, this.t, { d: 12, k: 2 })) }
     }
     for (let q = this.pulses.length - 1; q >= 0; q--) { const p = this.pulses[q]; p.t -= dt; if (p.t <= 0) { this.pulses.splice(q, 1); const me = this.slots[p.by]; for (let j = 0; j < MAX_KARTS; j++) if (j !== p.by && this.slots[j].used && this.slots[j].prog > me.prog && this.damage(j, p.by, ITEM.PULSO, 3)) { const k = this.slots[j].kart; if (k.h < 2) this.golpea(golpe(k.x, k.y, k.z, 4.2, 0.85, this.t, { m: 0.92, k: 2 })) } } }
     for (let q = this.ents.length - 1; q >= 0; q--) {
       const e = this.ents[q]; e.t += dt; if (e.arm > 0) e.arm -= dt; let dead = false
-      const i = tr.idx(e.s)
+      // un objeto en un atajo vuelve a la pista donde este se funde con ella, y el cometa se mete por el atajo detrás de su presa
+      if (e.rama >= 0) { const a = main.atajos[e.rama]; if (e.s > a.length - a.lc * 0.45) { const p = a.point(e.s, e.lat, 0), ms = main.wrap(a.principal(e.s)), g = main.at(ms, this.g), q = main.idx(ms); e.lat = clamp((p.x - g.px) * g.rx + (p.y - g.py) * g.ry + (p.z - g.pz) * g.rz, 1 - main.limL(q), main.limR(q) - 1); e.s = ms; e.rama = -1 } }
+      else if (e.type === ITEM.COMETA && e.target >= 0 && this.slots[e.target].kart.rama >= 0) { const r = this.slots[e.target].kart.rama, a = main.atajos[r], d = main.delta(a.s0, e.s); if (d > a.la * 0.35 && d < a.la * 0.95) { e.s = a.inversa(e.s); e.rama = r; e.lat = 0 } }
+      const tr = main.via(e.rama), i = tr.idx(e.s)
       if (e.type === ITEM.DISCO) {
         e.s = tr.wrap(e.s + e.vs * dt); e.lat += e.vl * dt; const L = tr.limL(i) - 0.7, R = tr.limR(i) - 0.7
         if (tr.solid[i] && (e.lat < -L || e.lat > R)) { const sd = e.lat < 0 ? -1 : 1, w = tr.point(e.s, sd * ((sd < 0 ? L : R) + 0.95), 0.5); if (this.ru.hueco(w.x, w.y, w.z)) { this.ents.splice(q, 1); continue } if ((sd < 0 ? tr.EL : tr.ER)[i] !== EDGE_OPEN) this.golpea(golpe(w.x, w.y, w.z, 1.7, 0.7, this.t, { k: 3 })) }      // agrieta el muro en el que rebota; si ya no hay muro, se va
@@ -319,7 +332,7 @@ export class Room {
         if (e.t > 7 || e.bounces > 7) dead = true
       } else if (e.type === ITEM.COMETA) {
         const tg = e.target >= 0 ? this.slots[e.target] : null, v = 58 + Math.min(16, e.t * 5); e.s = tr.wrap(e.s + v * dt)
-        if (tg && tg.used) { const d = tr.delta(e.s, tg.kart.s); const want = Math.abs(d) < 60 ? tg.kart.lat : tr.line[i] * 0.8; e.lat += clamp(want - e.lat, -dt * 16, dt * 16); if (Math.abs(d) < 30) e.h += (Math.max(1, tg.kart.h + 0.6) - e.h) * dt * 6; if (d < -8 && d > -60) dead = true } else e.lat += (tr.line[i] - e.lat) * dt * 2
+        if (tg && tg.used) { const d = main.delta(main.comun(e.rama, e.s), tg.kart.s); const want = tg.kart.rama === e.rama && Math.abs(d) < 60 ? tg.kart.lat : tr.line[i] * 0.8; e.lat += clamp(want - e.lat, -dt * 16, dt * 16); if (Math.abs(d) < 30) e.h += (Math.max(1, tg.kart.h + 0.6) - e.h) * dt * 6; if (d < -8 && d > -60) dead = true } else e.lat += (tr.line[i] - e.lat) * dt * 2
         if (e.t > 12) dead = true
       } else if (e.type === ITEM.PLASMA) { if (e.t > 45) dead = true }
       else if (e.type === ITEM.SINGULARIDAD) {
@@ -328,7 +341,7 @@ export class Room {
       // impactos
       if (!dead) for (let j = 0; j < MAX_KARTS; j++) {
         const s = this.slots[j]; if (!s.used) continue; if (j === e.owner && (e.t < 0.5 || e.type === ITEM.COMETA)) continue
-        const k = s.kart, d = tr.delta(e.s, k.s), dl = k.lat - e.lat, dh = k.h - e.h
+        const k = s.kart; if (k.rama !== e.rama) continue; const d = tr.delta(e.s, e.rama < 0 ? k.s : k.rs), dl = k.lat - e.lat, dh = k.h - e.h
         if (e.type === ITEM.DISCO) { if (Math.abs(d) < 1.9 && Math.abs(dl) < 1.5 && Math.abs(dh) < 1.9) { if (this.damage(j, e.owner, e.type, 1)) dead = true } }
         else if (e.type === ITEM.COMETA) { if (Math.abs(d) < 2.2 && Math.abs(dl) < 1.8 && Math.abs(dh) < 3) { this.damage(j, e.owner, e.type, 2); dead = true } }
         else if (e.type === ITEM.PLASMA) { if (e.arm <= 0 && Math.abs(d) < 1.6 && Math.abs(dl) < 1.55 && k.h < 0.7) { if (this.damage(j, e.owner, e.type, 1)) dead = true } }
@@ -336,13 +349,13 @@ export class Room {
         if (dead) break
       }
       if (dead && e.type === ITEM.COMETA) this.revienta(e, 4.9, 3, 0, 14); else if (dead && e.type === ITEM.PLASMA && e.t < 45) this.revienta(e, 3, 2.4, 0, 12); else if (dead && e.type === ITEM.DISCO && e.t < 7) this.revienta(e, 2, 1.5, 3, 12)
-      if (dead) { this.ents.splice(q, 1); this.cast({ e: 'boom', s: e.s, lat: e.lat, item: e.type }) }
+      if (dead) { this.ents.splice(q, 1); this.cast({ e: 'boom', r: e.rama, s: e.s, lat: e.lat, item: e.type }) }
     }
     // discos contra plasma/discos
-    for (const a of this.ents) if (a.type === ITEM.DISCO) for (const b of this.ents) if (b !== a && b.type === ITEM.PLASMA && Math.abs(tr.delta(a.s, b.s)) < 1.5 && Math.abs(a.lat - b.lat) < 1.3) { a.t = 99; b.t = 99 }
+    for (const a of this.ents) if (a.type === ITEM.DISCO) for (const b of this.ents) if (b !== a && b.type === ITEM.PLASMA && a.rama === b.rama && Math.abs(tr.delta(a.s, b.s)) < 1.5 && Math.abs(a.lat - b.lat) < 1.3) { a.t = 99; b.t = 99 }
   }
 
-  private revienta(e: SEnt, r: number, p: number, k: number, d: number) { if (this.phase !== 'race' || !this.tr.solid[this.tr.idx(e.s)] || e.h > r) return; const q = this.tr.point(e.s, e.lat, Math.min(0.3, e.h * 0.3)); this.golpea(golpe(q.x, q.y, q.z, r, p, this.t, { k, d })) }
+  private revienta(e: SEnt, r: number, p: number, k: number, d: number) { const T = this.tr.via(e.rama); if (this.phase !== 'race' || !T.solid[T.idx(e.s)] || e.h > r) return; const q = T.point(e.s, e.lat, Math.min(0.3, e.h * 0.3)); this.golpea(golpe(q.x, q.y, q.z, r, p, this.t, { k, d })) }
   private snapshot() {
     const d = this.dv; d.setUint8(0, MSG_SNAP); d.setUint8(1, this.phase === 'race' ? 1 : 0); d.setInt32(2, Math.round(this.t * 1000)); d.setUint8(6, this.karts.length); d.setUint8(7, this.ents.length); d.setUint8(8, this.laps)
     let o = SNAP_HEAD
@@ -364,18 +377,18 @@ export const cleanLoad = (l: any): Loadout => ({ char: clamp(l?.char | 0, 0, 7),
 export function pullTo(k: Kart, ents: ArrayLike<Ent>, tr: Track, g: Frame) {
   for (let q = 0; q < ents.length; q++) {
     const e = ents[q]; if (e.type !== ITEM.SINGULARIDAD || e.aux < 0.5) continue
-    const d = tr.delta(k.s, e.s); if (Math.abs(d) > 20) continue
-    tr.at(e.s, g); const x = g.px + g.rx * e.lat + g.ux * e.h - k.x, y = g.py + g.ry * e.lat + g.uy * e.h - k.y, z = g.pz + g.rz * e.lat + g.uz * e.h - k.z, r2 = x * x + y * y + z * z
+    const d = tr.delta(k.s, tr.comun(e.rama, e.s)); if (Math.abs(d) > 20) continue
+    tr.via(e.rama).at(e.s, g); const x = g.px + g.rx * e.lat + g.ux * e.h - k.x, y = g.py + g.ry * e.lat + g.uy * e.h - k.y, z = g.pz + g.rz * e.lat + g.uz * e.h - k.z, r2 = x * x + y * y + z * z
     if (r2 > 400 || r2 < 1) continue; const r = Math.sqrt(r2), a = 46 * (1 - r / 20) / r; k.pullX += x * a; k.pullY += y * a * 0.3; k.pullZ += z * a
   }
 }
 /** rebufo: detrás de otro kart se carga y al llenarse da un tirón */
-export function updateDraft(k: Kart, others: ArrayLike<{ slot: number; s: number; lat: number; speed: number }>, tr: Track, dt: number, on: (e: number, k: Kart, a: number) => void) {
+export function updateDraft(k: Kart, others: ArrayLike<{ slot: number; rama: number; s: number; lat: number; speed: number }>, tr: Track, dt: number, on: (e: number, k: Kart, a: number) => void) {
   let inr = false
-  if (k.speed > 26 && k.ground) for (let i = 0; i < others.length; i++) { const o = others[i]; if (o.slot === k.slot) continue; const d = tr.delta(k.s, o.s); if (d > 2.5 && d < 17 && Math.abs(o.lat - k.lat) < 1.9 && o.speed > 20) { inr = true; break } }
+  if (k.speed > 26 && k.ground) for (let i = 0; i < others.length; i++) { const o = others[i]; if (o.slot === k.slot || o.rama !== k.rama) continue; const d = tr.delta(k.s, o.s); if (d > 2.5 && d < 17 && Math.abs(o.lat - k.lat) < 1.9 && o.speed > 20) { inr = true; break } }
   if (inr) { k.draft = Math.min(1, k.draft + dt / 1.5); if (k.draft >= 1) { addBoost(k, 1.1, 0.85, BK.DRAFT, on); k.draft = 0 } } else k.draft = Math.max(0, k.draft - dt * 1.4)
 }
 /** obstáculos móviles deterministas */
 export function hazards(k: Kart, tr: Track, t: number, on: (e: number, k: Kart, a: number) => void) {
-  for (const h of tr.hazards) { const d = tr.delta(h.s, k.s); if (Math.abs(d) < h.r + 1 && k.h < h.r * 1.6 && Math.abs(tr.hazardLat(h, t) - k.lat) < h.r + 0.8) { if (hitKart(k, 1, on)) on(EV.HAZARD, k, 0) } }
+  if (k.rama < 0) for (const h of tr.hazards) { const d = tr.delta(h.s, k.s); if (Math.abs(d) < h.r + 1 && k.h < h.r * 1.6 && Math.abs(tr.hazardLat(h, t) - k.lat) < h.r + 0.8) { if (hitKart(k, 1, on)) on(EV.HAZARD, k, 0) } }
 }

@@ -142,6 +142,7 @@ void main(){vec3 d=uEj*normalize(vD);float th=acos(clamp(d.z,-1.,1.)),r=log(tan(
   o=vec4(c*.8,1.);}`
 
 export const infinita: Theme = {
+  atajo: { base: '#17142C', luz: '#FFC24A', filo: '#B58CFF' },
   ruina: { dentro: [.30,.27,.44], brasa: [1.5,1.1,3.4] },
   mood: NEGRO,
   sky: { zen: [.004, .005, .016], mid: [.008, .01, .03], hor: [.016, .012, .04], nad: [.004, .004, .012], neb: [[.02, .05, .2], [.32, .07, .3], [.04, .28, .38], [.75, .34, .16]], nebAmt: .3, nebScale: 1.35, sunSize: .0001, sunCol: [0, 0, 0], stars: 6500, planets: [] },
@@ -200,16 +201,19 @@ export const infinita: Theme = {
 
     // túneles
     const mTu = e.shader(TU_V, TU_F, com, { side: THREE.DoubleSide }), tap = [0, 1].map(w => e.shader(TU_V, TA_F, { ...com, uW: { value: w } }, { side: THREE.DoubleSide })), mAr: THREE.Material[] = []; own(mTu, ...tap); const tapones: { m: THREE.Mesh; lado: number }[] = []
-    const aro = (s: number, rad: number, gr: number, up: number, k: number, u: number) => { const g = new THREE.TorusGeometry(rad, gr, q ? 10 : 7, q ? 90 : 56), m = e.shader(AR_V, AR_F, { uK: { value: k } }), o = new THREE.Mesh(g, m); own(g, m); mAr.push(m); tr.at(s, f); o.position.set(f.px + f.ux * up, f.py + f.uy * up, f.pz + f.uz * up); o.up.set(f.ux, f.uy, f.uz); o.lookAt(o.position.x + f.fx, o.position.y + f.fy, o.position.z + f.fz); o.name = 'aro'; v.group.add(o); if (u >= 0) trozos.push({ m: o, u }); return o }
+    const aro = (s: number, rad: number, gr: number, up: number, k: number, u: number, via: Track = tr) => { const g = new THREE.TorusGeometry(rad, gr, q ? 10 : 7, q ? 90 : 56), m = e.shader(AR_V, AR_F, { uK: { value: k } }), o = new THREE.Mesh(g, m); own(g, m); mAr.push(m); via.at(s, f); o.position.set(f.px + f.ux * up, f.py + f.uy * up, f.pz + f.uz * up); o.up.set(f.ux, f.uy, f.uz); o.lookAt(o.position.x + f.fx, o.position.y + f.fy, o.position.z + f.fz); o.name = 'aro'; v.group.add(o); if (u >= 0) trozos.push({ m: o, u }); return o }
     for (const [z, rad, up, dir] of [[Z('gusano')[0], 17, 3.2, 0], [Z('tunel')[0], 14.5, 2.4, 1]] as [{ s0: number; s1: number }, number, number, number][]) {
       const a = z.s0 + (dir ? 2 : 10), b = z.s1 + (dir ? -2 : -4), M = Math.round((b - a) / 3), K = q ? 48 : 32, po: number[] = [], no: number[] = [], at: number[] = [], ix: number[] = []
       for (let i = 0; i <= M; i++) { const s = a + (b - a) * i / M, w = 1 + .16 * Math.pow(Math.abs(i / M - .5) * 2, 6); tr.at(s, f); for (let k = 0; k <= K; k++) { const t = k / K * Math.PI * 2, c = Math.cos(t), d = Math.sin(t), x = c * rad * w, y = d * rad * w + up; po.push(f.px + f.rx * x + f.ux * y, f.py + f.ry * x + f.uy * y, f.pz + f.rz * x + f.uz * y); no.push(-f.rx * c - f.ux * d, -f.ry * c - f.uy * d, -f.rz * c - f.uz * d); at.push(k / K, s, i / M, dir) } if (i) for (let k = 0; k < K; k++) { const p = (i - 1) * (K + 1) + k; ix.push(p, p + 1, p + K + 2, p, p + K + 2, p + K + 1) } }
       const m = new THREE.Mesh(geo({ position: [po, 3], normal: [no, 3], aT: [at, 4] }, ix), mTu); m.name = 'gusano'; v.group.add(m)
-      for (const [s, lado] of [[a, dir ? 1 : 0], [b, dir ? 0 : 1]]) { // disco en cada boca: lado = universo al que da
-        const p2: number[] = [], n2: number[] = [], a2: number[] = [], i2: number[] = []; tr.at(s, f); const Rr = rad * 1.16; for (let j = 0; j <= 8; j++) for (let k = 0; k <= K; k++) { const t = k / K * Math.PI * 2, c = Math.cos(t), d = Math.sin(t), w = j / 8 * Rr, x = c * w, y = d * w + up; p2.push(f.px + f.rx * x + f.ux * y, f.py + f.ry * x + f.uy * y, f.pz + f.rz * x + f.uz * y); n2.push(f.rx * c + f.ux * d, f.ry * c + f.uy * d, f.rz * c + f.uz * d); a2.push(j / 8, k / K, 0, 0); if (j && k < K) { const u = (j - 1) * (K + 1) + k; i2.push(u, u + 1, u + K + 2, u, u + K + 2, u + K + 1) } }
+      for (const [s, lado] of [[a, dir ? 1 : 0], [b, dir ? 0 : 1]]) { tr.at(s, f); boca(rad * 1.16, up, lado); aro(s, rad * 1.16, .55, up, s * .1, -1) }
+    }
+    // los atajos cruzan de un universo al otro sin túnel: un portal en medio de la nada
+    for (const a of tr.atajos) { let u = -1; for (let s = 0; s < a.length; s += 1) { const B = uni(tr.comun(a.i, s)); if (u >= 0 && B !== u && a.junta(s) < 0) { a.at(s, f); boca(10.5, 2.6, 0); boca(10.5, 2.6, 1); aro(s, 10.5, .5, 2.6, s * .1, -1, a) } u = B } }
+    /** disco que tapa una boca, en el marco f: lado = universo al que da */
+    function boca(Rr: number, up: number, lado: number) {
+        const K = q ? 48 : 32, p2: number[] = [], n2: number[] = [], a2: number[] = [], i2: number[] = []; for (let j = 0; j <= 8; j++) for (let k = 0; k <= K; k++) { const t = k / K * Math.PI * 2, c = Math.cos(t), d = Math.sin(t), w = j / 8 * Rr, x = c * w, y = d * w + up; p2.push(f.px + f.rx * x + f.ux * y, f.py + f.ry * x + f.uy * y, f.pz + f.rz * x + f.uz * y); n2.push(f.rx * c + f.ux * d, f.ry * c + f.uy * d, f.rz * c + f.uz * d); a2.push(j / 8, k / K, 0, 0); if (j && k < K) { const u = (j - 1) * (K + 1) + k; i2.push(u, u + 1, u + K + 2, u, u + K + 2, u + K + 1) } }
         const o = new THREE.Mesh(geo({ position: [p2, 3], normal: [n2, 3], aT: [a2, 4] }, i2), tap[lado]); o.name = 'boca'; v.group.add(o); tapones.push({ m: o, lado })
-        aro(s, Rr, .55, up, s * .1, -1)
-      }
     }
     // aros del salto con media vuelta: enseñan cómo gira la caída
     { const g = Z('abismo')[0], n = 6; for (let i = 0; i < n; i++) { const o = aro(g.s0 + 12 + (g.s1 - g.s0 - 20) * i / (n - 1), 14.5, .28, 3.4, i * .17, 0); void o } }
@@ -241,9 +245,12 @@ export const infinita: Theme = {
     })
 
     // ---- reloj: dónde va la cámara, en qué universo está y de dónde viene la luz ----
-    let s = 0, prev = -1, mz = -1; const last = new V3(1e9, 0, 0), sol = new V3(0, 1, 0), w = new V3()
+    let s = 0, ra = -1, rs = 0, prev = -1, mz = -1; const lejos = (t: Track, s: number, c: THREE.Vector3) => { t.at(s, f); return (c.x - f.px) ** 2 + (c.y - f.py) ** 2 + (c.z - f.pz) ** 2 }, last = new V3(1e9, 0, 0), sol = new V3(0, 1, 0), w = new V3()
     v.update2.push((_t, dt, cam) => {
-      const jump = cam.distanceToSquared(last) > 900 || !e.hasPrev; last.copy(cam); s = jump ? tr.nearest(cam.x, cam.y, cam.z) : tr.project(cam.x, cam.y, cam.z, s); uS.value = s; const B = uni(s)
+      const jump = cam.distanceToSquared(last) > 900 || !e.hasPrev; last.copy(cam); if (jump) ra = -1
+      if (ra >= 0) { const a = tr.atajos[ra]; rs = a.project(cam.x, cam.y, cam.z, rs); if (lejos(a, rs, cam) < 200) s = tr.comun(ra, rs); else { ra = -1; s = tr.nearest(cam.x, cam.y, cam.z) } } else s = jump ? tr.nearest(cam.x, cam.y, cam.z) : tr.project(cam.x, cam.y, cam.z, s)
+      if (ra < 0 && tr.atajos.length && lejos(tr, s, cam) > 90) for (const a of tr.atajos) { const d = tr.delta(a.s0, s); if (!jump && (d < 0 || d > a.a.s1 - a.a.s0)) continue; const q = jump ? a.nearest(cam.x, cam.y, cam.z) : a.project(cam.x, cam.y, cam.z, a.inversa(s)); if (lejos(a, q, cam) < Math.min(120, lejos(tr, s, cam))) { ra = a.i; rs = q; s = tr.comun(ra, rs); break } }
+      uS.value = s; const B = uni(s)
       if (B !== prev) { prev = B; uB.value = B; gA.visible = !B; gB.visible = !!B; e.u.uEnv.value = (B ? cB : cA).texture; for (const k of trozos) k.m.visible = k.u === B; for (const k of tapones) k.m.visible = k.lado !== B; e.cut() }
       const d = Math.min(Math.abs(tr.delta(sA, s)), Math.abs(tr.delta(sB, s))), t = Math.max(0, Math.min(1, .5 + (B ? .5 : -.5) * Math.min(1, d / 26))); if (t !== mz) { const ini = mz < 0; mz = t; e.setMood(mezcla(NEGRO, NACAR, t)); if (!ini) (e as any).farDirty = false; jump || e.sunDir.copy(sol) }
       // el espacio no tiene arriba: la luz siempre cae de lado sobre la cinta, vaya como vaya

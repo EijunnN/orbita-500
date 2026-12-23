@@ -1,3 +1,4 @@
+import type { Atajo } from './atajo'
 // Circuito = cinta 3D muestreada cada ~1 m, con marco (F,R,U), ancho, arcenes, bordes y huecos.
 export const EDGE_WALL = 0, EDGE_OPEN = 1
 export const SURF_ASPHALT = 0, SURF_METAL = 1, SURF_ICE = 2, SURF_GLASS = 3
@@ -37,7 +38,10 @@ export interface Seg {
 }
 export interface TrackDef { id: string; start: { x: number; y: number; z: number; heading: number }; segs: Seg[]; defW: number
   /** cinta libre en 3D: cada tramo gira en el marco del piloto (`turn`, `pitch`, `roll`), sin suelo ni horizonte. `len` y giros salen de tools/cerrar.ts, que hace que cierre */
-  free?: boolean }
+  free?: boolean
+  atajos?: AtajoDef[] }
+/** ver shared/atajo.ts. s0/s1: metros de la pista donde empieza y acaba; l0/l1: lado (-1 izquierda, 1 derecha); alto: arco de altura; abierto: parte del recorrido sin barandilla; turbo, rampa: dónde, 0..1 */
+export interface AtajoDef { s0: number; l0: -1 | 1; s1: number; l1: -1 | 1; w?: number; alto?: number; junta?: number; tenso?: number; abierto?: [number, number]; turbo?: number[]; rampa?: number[] }
 
 export interface Boost { s: number; lat: number; len: number; hw: number }
 export interface Ramp { s0: number; len: number; h: number; lat: number; hw: number }
@@ -71,9 +75,14 @@ export class Track {
   boosts: Boost[] = []; ramps: Ramp[] = []; boxes: ItemBox[] = []; hazards: Hazard[] = []
   nuts: ItemBox[] = []
   segStart: number[] = []
+  atajos: Atajo[] = []
+  /** la cinta por la que se va: la pista (-1) o uno de sus atajos */
+  via(r: number): Track { return r < 0 ? this : this.atajos[r] ?? this }
+  /** s de la pista para una s medida en la vía r */
+  comun(r: number, s: number) { const a = r < 0 ? undefined : this.atajos[r]; return a ? this.wrap(a.principal(s)) : s }
   closeErr = 0
 
-  constructor(public def: TrackDef) { if (def.free) this.buildFree(); else this.build() }
+  constructor(public def: TrackDef) { if (!def.segs.length) return; if (def.free) this.buildFree(); else this.build() }
 
   /** recorre la cinta libre; devuelve puntos y marcos (sin peralte) en cada metro, y el marco final */
   static walk(def: TrackDef, segs: Seg[]) {

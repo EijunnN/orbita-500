@@ -294,6 +294,7 @@ function piezas(e: Engine, v: WorldView, w: World, mat: THREE.Material) {
 }
 const uNe = { value: [MAG, CYA, AMB, VIO].map(lin) }, uPano = { value: null as THREE.Texture | null }, uPs = { value: new THREE.Vector3(2.5, 700, 0) }, uAds = { value: null as THREE.Texture | null }
 export const kuiper: Theme = {
+  atajo: { base: '#1B1830', luz: '#FF3D9A', filo: '#2BE4FF' },
   ruina: { dentro: [.10,.08,.16], brasa: [2.9,.35,1.7] },
   mood: { sun: [-0.42, 0.78, 0.46], sunCol: [.95, .95, 1.75], ambUp: [.07, .085, .26], ambHor: [.12, .075, .25], ambDn: [.24, .055, .24], fog: [.024, .02, .092], fogSun: [.03, .025, .11], fogP: [.0013, -46, .036, .8], env: 1.2, exp: 1.12, sat: 1.06, con: .2, lift: [.002, .003, .012], gain: [1, 1, 1], bloom: .07, vig: .32 },
   sky: { zen: [.003, .004, .018], mid: [.007, .008, .042], hor: [.026, .022, .10], nad: [.05, .018, .11], neb: [[.012, .014, .09], [.34, .02, .20], [.01, .13, .34], [.55, .06, .32]], nebAmt: .5, nebScale: 1.5, sunSize: .00016, sunCol: [1.2, 1.2, 1.9], stars: 8000, planets: [] },

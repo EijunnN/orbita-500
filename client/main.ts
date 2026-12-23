@@ -40,7 +40,8 @@ let scene: Scene = 'none', race: Race | null = null, ses: Session | null = null,
 let world: { t: number; w: World } | null = null
 async function getWorld(t: number, onP?: (p: number) => void): Promise<World> { const w = await loadO5(`/gen/${TRACKS[t].id}.o5`, onP); return w }
 void world
-const outlines = TRACKS.map((_, t) => { const tr = getTrack(t), n = 160, a = new Float32Array(n * 2), P = tr.P, N = P.length / 3; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < N; i++) { x0 = Math.min(x0, P[i * 3]); x1 = Math.max(x1, P[i * 3]); z0 = Math.min(z0, P[i * 3 + 2]); z1 = Math.max(z1, P[i * 3 + 2]) } const S = Math.max(x1 - x0, z1 - z0) / .92, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; for (let i = 0; i < n; i++) { const k = Math.floor(i / n * N) * 3; a[i * 2] = .5 + (P[k] - cx) / S; a[i * 2 + 1] = .5 + (P[k + 2] - cz) / S } return a })
+const cuts: Float32Array[][] = [], outlines = TRACKS.map((_, t) => { const tr = getTrack(t), n = 160, a = new Float32Array(n * 2), P = tr.P, N = P.length / 3; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < N; i++) { x0 = Math.min(x0, P[i * 3]); x1 = Math.max(x1, P[i * 3]); z0 = Math.min(z0, P[i * 3 + 2]); z1 = Math.max(z1, P[i * 3 + 2]) } const S = Math.max(x1 - x0, z1 - z0) / .92, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; for (let i = 0; i < n; i++) { const k = Math.floor(i / n * N) * 3; a[i * 2] = .5 + (P[k] - cx) / S; a[i * 2 + 1] = .5 + (P[k + 2] - cz) / S }
+  cuts.push(tr.atajos.map(q => { const b = new Float32Array(64); for (let i = 0; i < 32; i++) { const k = Math.round(i / 31 * (q.n - 1)) * 3; b[i * 2] = .5 + (q.P[k] - cx) / S; b[i * 2 + 1] = .5 + (q.P[k + 2] - cz) / S } return b })); return a })
 
 const host: GameHost = {
   settings, setSettings(p) { const q = settings.quality; Object.assign(settings, p); store.set('settings', settings); audio.setVolumes(settings.master, settings.music, settings.sfx); if (settings.quality !== q) { localStorage.removeItem('orbita.tier'); ui.toast('La calidad se aplica al volver a entrar') } gov.show(settings.showFps) },
@@ -56,7 +57,7 @@ const host: GameHost = {
   bestTime: t => bests['t' + t] ?? 0,
   async leaderboard(t) { try { const r = await fetch('/api/top?t=' + t); return r.ok ? await r.json() : [] } catch { return [] } },
   sfx(n) { audio.play(({ move: 'ui_move', ok: 'ui_ok', back: 'ui_back', error: 'ui_error', whoosh: 'ui_whoosh', start: 'ui_start', count: 'count', go: 'go' } as const)[n]) },
-  trackOutline: t => outlines[t],
+  trackOutline: t => outlines[t], trackCuts: t => cuts[t],
 }
 const uiRoot = document.getElementById('ui')!, ui: GameUI = createUI(uiRoot, host), ctl = new Controls(ui, () => settings)
 let unlocked = false; ctl.onGesture = () => { audio.unlock(); if (!unlocked) { unlocked = true; if (scene !== 'race') audio.music('menu') } }
