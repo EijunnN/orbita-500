@@ -257,6 +257,7 @@ export class Race {
     this.gapT -= dt; const T = this.rows; const upd = this.gapT <= 0; if (upd) this.gapT = .25
     let lead = -1e9; const pr = (sl: number) => { if (sl === this.mySlot) return this.lap * L + (this.tr.wrap(k.s)); const r = this.rem.find(q => q.slot === sl)!; return r.lap * L + r.s }; if (upd) for (const r of T) lead = Math.max(lead, pr(r.slot))
     for (let i = 0; i < T.length; i++) { const r = T[i], q = r.isMe ? null : this.rem.find(w => w.slot === r.slot)!; const pl = r.isMe ? this.place : q!.place; h.tower[pl - 1] = r; r.finished = r.isMe ? this.phase === 'end' : !!q!.fin; if (upd) { let g = lead - pr(r.slot); if (g > L * .9) g -= L; r.gapMs = Math.max(0, g / 40 * 1000) } const m = h.mapKarts[i]; m.place = pl; this.mapPt(r.isMe ? k.x : q!.x, r.isMe ? k.z : q!.z, m) }
+    if (upd) for (let i = 1; i < h.tower.length; i++) h.tower[i].gapMs = Math.max(h.tower[i].gapMs, h.tower[i - 1].gapMs)
   }
   private finMs = 0
 }

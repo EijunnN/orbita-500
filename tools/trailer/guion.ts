@@ -46,7 +46,7 @@ export const JOBS: Trabajo[] = [
   ] },
   { id: 'pulso', pista: 0, semilla: 52, dif: 1, yo: { char: 5, kart: 0, paint: 0 }, planos: [
     { id: 'o4', c: 1, desde: llega(135), ajuste: usa(7), cam: { k: 'rel', f: [-7.5, -6], r: [-1.6, -.4], u: [2.3, 2.1], lf: [30, 22], lu: 1.6, fov: [60, 56] }, slow: .75 },
-    { id: 'm1', c: 1, desde: "r.phase==='race'&&k.driftLv>=2&&k.ground&&k.speed>30", max: 60, cam: { k: 'rel', ang: [150, 115], d: [5.6, 4.6], u: [.7, .6], lu: .55, fov: 52 }, card: { k: 'grande', a: 'Derrapa', fs: 2.5, y: 33 } },
+    { id: 'm1', c: 1, desde: "r.phase==='race'&&k.drift&&k.driftLv>=1&&k.ground&&k.speed>28", max: 95, cam: { k: 'rel', ang: [150, 115], d: [5.6, 4.6], u: [.7, .6], lu: .55, fov: 52 }, card: { k: 'grande', a: 'Derrapa', fs: 2.5, y: 33 } },
     { id: 'fin', c: 2, max: 150, desde: 'r.lap>=3&&k.s>r.tr.length-62&&k.s<r.tr.length-40', cam: { k: 'rel', ang: [32, -16], d: [7.4, 5], u: [.7, 1], lu: .8, fov: [54, 42] }, card: { k: 'grande', a: 'Gana', fs: 2.5, y: 33, at: 1.0 } },
   ] },
   { id: 'pilotos', prep: `orbita.host.previewLoadout({char:0,kart:0,paint:0});orbita.ui.show('driver');orbita.frame(1/60)`, espera: `(orbita.frame(1/60),orbita.scene==='stage')`, planos: PIL.map(([a, b, n, col], i) => ({ id: 'p' + i, c: .5, ajuste: `window.__c=0;orbita.host.previewLoadout({char:${i},kart:${[0, 2, 0, 2, 3, 2, 1, 3][i]},paint:0});setTimeout(()=>window.__c=1,350)`, espera: 'window.__c===1', pre: "const c=orbita.e.cam,W=1600,H=900;c.zoom=1.12+T.t*.09;c.setViewOffset(W,H,-190,-10,W,H)", card: { k: 'piloto', a, b, n, col }, son: [{ t: .05, name: `voice:${i}:happy`, vol: .8 }, { t: 0, name: 'ui_whoosh', vol: .5 }] })) },

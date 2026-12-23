@@ -5,7 +5,7 @@ import { PORTRAIT_BG, portrait } from '../art/portraits.ts'
 import { $, $$, type Ctx, type Nav, type View, esc, goBtn, h, header, ribbon } from '../core.ts'
 import { trackSvg } from './setup.ts'
 
-const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+const ABC = 'BCDFGHJKLMNPQRSTVWXZ23456789' // el alfabeto de códigos del servidor
 
 /** El juego escucha el teclado en window: mientras se escribe, las teclas no deben salir del campo. */
 function typing(inp: HTMLInputElement, c: Ctx, ok: () => void): void {
@@ -42,7 +42,7 @@ export function onlineView(c: Ctx): View {
   inp.addEventListener('input', () => { const p = inp.value.length; inp.value = inp.value.toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g, '').slice(0, 4); edit = -1; show(); if (p >= 4 && inp.value.length === 4) { c.host.sfx('ok'); c.focus.set(goC, true) } })
   for (const e of ['focus', 'blur']) inp.addEventListener(e, () => { if (e === 'focus') c.focus.set(slots, true); show() })
   typing(inp, c, join)
-  c.focus.bind(slots, { ok: () => { if (inp.value.length === 4 && edit < 0) join(); else if (c.root.classList.contains('by-ptr')) inp.focus(); else { edit = Math.min(3, inp.value.length); if (!inp.value[edit]) inp.value += 'A'; show() } } })
+  c.focus.bind(slots, { ok: () => { if (inp.value.length === 4 && edit < 0) join(); else if (c.root.classList.contains('by-ptr')) inp.focus(); else { edit = Math.min(3, inp.value.length); if (!inp.value[edit]) inp.value += ABC[0]; show() } } })
   c.focus.bind(goC, { ok: join })
 
   const name = $<HTMLInputElement>(el, '.lic-i')
@@ -53,7 +53,7 @@ export function onlineView(c: Ctx): View {
   const chg = $(el, '.lic-x')
   c.focus.bind(chg, { ok: () => { c.host.sfx('ok'); c.flow.driverFrom = 'online'; c.go('driver') } })
   return {
-    el, first: () => q, back() { if (edit >= 0) { edit = -1; show(); return } back() },
+    el, first: () => inp.value.length === 4 ? goC : q, back() { if (edit >= 0) { edit = -1; show(); return } back() },
     enter() {
       busy(null); edit = -1
       const k = CHARS[c.host.loadout.char]
@@ -66,8 +66,8 @@ export function onlineView(c: Ctx): View {
     nav(a: Nav) {
       if (edit < 0) return false
       const v = inp.value.split('')
-      if (a === 'up' || a === 'down') { v[edit] = ABC[(ABC.indexOf(v[edit]) + (a === 'up' ? 1 : 25)) % 26]; c.host.sfx('move') }
-      else if (a === 'right' || a === 'ok') { if (edit < 3) { edit++; v[edit] ??= 'A'; c.host.sfx('move') } else if (a === 'ok') { inp.value = v.join(''); edit = -1; show(); join(); return true } }
+      if (a === 'up' || a === 'down') { v[edit] = ABC[(Math.max(0, ABC.indexOf(v[edit])) + (a === 'up' ? 1 : ABC.length - 1)) % ABC.length]; c.host.sfx('move') }
+      else if (a === 'right' || a === 'ok') { if (edit < 3) { edit++; v[edit] ??= ABC[0]; c.host.sfx('move') } else if (a === 'ok') { inp.value = v.join(''); edit = -1; show(); join(); return true } }
       else if (a === 'left') { if (edit > 0) edit-- } else if (a === 'back') edit = -1
       inp.value = v.join(''); show(); return true
     },
